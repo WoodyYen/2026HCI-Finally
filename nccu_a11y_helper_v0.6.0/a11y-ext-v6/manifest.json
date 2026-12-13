@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "NCCU A11y Helper",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Adds assistive accessibility annotations to web pages.",
-  "permissions": ["storage", "activeTab", "offscreen"],
+  "permissions": ["storage", "activeTab", "offscreen", "contextMenus"],
   "action": {
     "default_title": "NCCU Accessibility Helper",
     "default_popup": "popup.html"
@@ -19,12 +19,20 @@
     "toggle-sim": {
       "suggested_key": { "default": "Alt+Shift+R" },
       "description": "Toggle the screen-reader simulator"
+    },
+    "toggle-voice": {
+      "suggested_key": { "default": "Alt+Shift+V" },
+      "description": "Toggle voice control (speech commands)"
+    },
+    "read-selection": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Read the selected text aloud"
     }
   },
   "content_scripts": [
     {
       "matches": ["https://*/*", "http://*/*"],
-      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "content.js"],
+      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "content.js", "pinyin-data.js", "voice.js"],
       "run_at": "document_idle"
     }
   ]

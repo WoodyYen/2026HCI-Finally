@@ -1602,6 +1602,19 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   const reader = window.__A11Y_READER(H);
   if (window.__A11Y_DEBUG) { window.__a11yAI = ai; window.__a11yReader = reader; }
 
+  /* ─────────── v0.7 新增：提供給 voice.js（語音操作與朗讀）的介面，只呼叫既有函式 ─────────── */
+  window.__A11Y_CORE = {
+    getState: () => ({ ...state }),
+    update: (patch, msg) => { Object.assign(state, patch); commit(msg); },
+    usePreset: (name) => { if (PRESETS[name]) usePreset(name); },
+    presetLabel: (name) => PRESET_LABEL[name],
+    togglePanel: () => host?.__toggle(),
+    simToggle: () => (reader.isActive() ? reader.stop() : reader.start()),
+    simActive: () => reader.isActive(),
+    accName, visible, contentName, ownText, pageZh,
+    isOwnUI: H.isOwnUI
+  };
+
   buildPanel();
   try {
     chrome.storage.local.get([KEY, GLOBAL_KEY], (r) => {

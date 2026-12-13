@@ -46,3 +46,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   })();
   return true;
 });
+
+// ───── v0.7 新增：語音操作快捷鍵與右鍵「朗讀選取文字」─────
+chrome.commands.onCommand.addListener(async (command) => {
+  const map = { "toggle-voice": { type: "toggle-voice" }, "read-selection": { type: "voice-read-selection" } };
+  if (!map[command]) return;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id) chrome.tabs.sendMessage(tab.id, map[command]).catch(() => {});
+});
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: "a11y-read-selection", title: "朗讀選取文字（無障礙助手）", contexts: ["selection"] }, () => void chrome.runtime.lastError);
+  chrome.contextMenus.create({ id: "a11y-toggle-voice", title: "開啟／關閉語音操作（無障礙助手）", contexts: ["page"] }, () => void chrome.runtime.lastError);
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab?.id) return;
+  if (info.menuItemId === "a11y-read-selection") chrome.tabs.sendMessage(tab.id, { type: "voice-read-selection", text: info.selectionText }).catch(() => {});
+  if (info.menuItemId === "a11y-toggle-voice") chrome.tabs.sendMessage(tab.id, { type: "toggle-voice" }).catch(() => {});
+});

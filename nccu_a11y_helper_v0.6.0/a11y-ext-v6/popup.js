@@ -15,6 +15,8 @@ async function send(msg) {
 }
 document.querySelectorAll("button[data-preset]").forEach((b) => b.addEventListener("click", () => send({ type: "preset", name: b.dataset.preset })));
 document.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => send({ type: b.dataset.act })));
+// v0.7 新增：朗讀控制（暫停／繼續／停止）
+document.querySelectorAll("button[data-tts]").forEach((b) => b.addEventListener("click", () => send({ type: "voice-tts", action: b.dataset.tts })));
 
 const STATE_ZH = {
   available: "可用 ✔ 模型已就緒",

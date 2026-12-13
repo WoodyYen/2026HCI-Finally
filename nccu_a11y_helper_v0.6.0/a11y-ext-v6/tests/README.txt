@@ -7,6 +7,8 @@
   node kb.js       # 鍵盤跳至主要內容、焦點外框與 320px 流動排版測試
   node simtest.js  # 報讀模擬器快捷鍵、語速與修復前後對照測試
   node aitest.js   # AI 推測管線測試（使用 ai.html 與模擬模型）
+  node voicetest.js  # 語音指令／聽寫／高風險確認／朗讀暫停繼續停止／誤觸發與任務指令數（模擬 SpeechRecognition）
+                     # 沒有 Playwright 內建 Chromium 時：PW_CHANNEL=chrome node voicetest.js
 
 說明：
 - 所有腳本皆使用相對路徑（__dirname），不需要手動修改路徑。
