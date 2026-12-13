@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>無障礙助手</title>
+<style>
+  body{width:320px;margin:0;padding:16px;font:16px/1.5 system-ui,"Noto Sans TC",sans-serif;color:#111;background:#fff}
+  h1{margin:0 0 4px;font-size:20px} h2{margin:16px 0 6px;font-size:16px;border-top:1px solid #ccc;padding-top:10px}
+  p{margin:0 0 10px;color:#444;font-size:14px}
+  button{display:block;width:100%;margin:6px 0;padding:10px 12px;border:2px solid #222;border-radius:8px;background:#fff;color:#111;font:inherit;text-align:left;cursor:pointer}
+  button:hover{background:#eef3ff}
+  button:focus-visible{outline:4px solid #ffbf00;box-shadow:0 0 0 7px #000}
+  button.primary{background:#003a8c;color:#fff;border-color:#003a8c}
+  pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:#f3f3f3;padding:8px;border-radius:6px;margin:6px 0}
+  #status,#aiStatus{min-height:24px;margin-top:6px;color:#003a8c;font-size:14px}
+  progress{width:100%}
+</style>
+</head>
+<body>
+  <h1>無障礙助手</h1>
+  <p>快速開關目前網站的輔助模式，細節調整請開啟完整工具列。</p>
+  <button class="primary" data-act="toggle-panel">開啟完整工具列</button>
+  <button class="primary" data-act="toggle-sim">開啟報讀模擬器（可調速、快轉）</button>
+  <h2>一鍵模式</h2>
+  <button data-preset="screenreader">螢幕閱讀器修復</button>
+  <button data-preset="elder">長者／低視力（大字高對比）</button>
+  <button data-preset="reading">閱讀友善（寬行距・窄行寬）</button>
+  <button data-preset="motor">手部與鍵盤操作（大按鈕）</button>
+  <button data-preset="reset">還原全部（恢復網站原樣）</button>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <h2>AI 模型前置準備（Gemini Nano）</h2>
+  <p>僅「AI 推測圖示名稱」需要。Chrome 規定需在此點擊才能下載（需 Chrome 138+、約 22GB 可用空間）。</p>
+  <button data-ai="check">檢查模型狀態</button>
+  <button data-ai="prepare">準備／下載 AI 模型</button>
+  <button data-ai="test">測試：讓 AI 猜一個搜尋圖示</button>
+  <progress id="prog" max="100" value="0" hidden></progress>
+  <pre id="aiStatus" role="status" aria-live="polite">尚未檢查</pre>
+
+  <script src="ai-core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

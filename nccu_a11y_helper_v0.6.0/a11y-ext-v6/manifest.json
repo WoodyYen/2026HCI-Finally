@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "NCCU A11y Helper",
+  "version": "0.6.0",
+  "description": "Adds assistive accessibility annotations to web pages.",
+  "permissions": ["storage", "activeTab", "offscreen"],
+  "action": {
+    "default_title": "NCCU Accessibility Helper",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-panel": {
+      "suggested_key": { "default": "Alt+Shift+A" },
+      "description": "Toggle the accessibility toolbar"
+    },
+    "toggle-sim": {
+      "suggested_key": { "default": "Alt+Shift+R" },
+      "description": "Toggle the screen-reader simulator"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

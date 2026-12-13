@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>達賢圖書館 - 開放時間</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+<style>body{font:14px sans-serif;color:#555;margin:0}header{background:#eee;padding:8px}
+.menu ul{list-style:none;margin:0;padding:0;display:flex;gap:12px}.menu li{position:relative}
+.menu li ul{display:none;position:absolute;background:#fff;flex-direction:column}.menu li.open ul{display:flex}
+a{color:#888}.skip{position:absolute;left:-999px}.skip:focus{left:0}</style></head>
+<body>
+<a class="skip" href="#start-C">跳到主要內容區</a>
+<header><h1><a href="/?Lang=zh-tw"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='30'%3E%3Crect width='100' height='30' fill='%23a33'/%3E%3C/svg%3E" alt="/?Lang=zh-tw"></a></h1>
+<button class="hamburger" type="button">漢堡鈕選單</button>
+<div class="menu"><ul>
+<li><a href="https://www.nccu.edu.tw/" target="_blank" title="另開新視窗">政大首頁</a></li>
+<li id="m1"><a href="javascript:void(0);">場地與設備</a><ul><li><a href="/p/404-1001-477.php">大廳及戶外</a></li><li><a href="/p/404-1001-478.php">討論室</a></li></ul></li>
+<li id="m2"><a href="javascript:void(0);">館藏介紹</a><ul><li><a href="/p/403-1001-14.php">新書選介</a></li></ul></li>
+<li id="m3"><a href="javascript:void(0);">English</a><ul><li><a href="/p/en-hours.php?Lang=zh-tw">Hours</a></li></ul></li>
+<li><a href="#" title="English">English</a></li>
+<li><a href="#headsearch">Search</a></li></ul></div></header>
+<a id="start-C" title="main content"></a>
+<div class="content">
+<h2>開放時間</h2>
+<table><tr><td><b>休館日 Closed</b></td><td><b>假期/事由 Holidays</b></td></tr><tr><td>11/28</td><td>校慶</td></tr></table>
+<h2>最新消息</h2>
+<ul><li><a href="/n/1"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='40'/%3E" alt=""></a> <a href="/n/1">圖書館一樓整修公告</a></li>
+<li><a href="/n/2"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='40'/%3E" alt=""></a> <a href="/n/2">新書展</a></li></ul>
+<a href="/news/">more</a>
+<h2>建築紀錄與訪談 VIDEO</h2>
+<iframe width="300" height="150" src="https://www.youtube.com/embed/abc"></iframe>
+<p><a href="/files/open-hours.pdf" target="_blank">開放時間表</a> <a href="javascript:void(0)" class="fs">小</a> <a href="javascript:void(0)" class="fs">中</a> <a href="javascript:void(0)" class="fs">大</a></p>
+<a href="#" tabindex="3" id="lb-close" title="Close (Esc)"><span></span></a>
+<button id="lb-prev" title="Previous (arrow left)"></button><button id="lb-next" title="Next (arrow right)"></button>
+</div>
+<footer>T | 02-82377000</footer>
+<script>
+document.querySelectorAll('.menu > ul > li > a[href^="javascript"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const li=a.parentElement;const o=li.classList.contains('open');document.querySelectorAll('.menu li.open').forEach(x=>x.classList.remove('open'));if(!o)li.classList.add('open')}));
+</script></body></html>

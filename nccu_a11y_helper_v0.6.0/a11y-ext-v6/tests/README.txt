@@ -1,0 +1,13 @@
+自動化測試套件（Playwright + axe-core）
+========================================
+安裝與執行：
+  cd tests
+  npm i playwright axe-core
+  node run.js      # axe-core 前後對照測試（cs.html / dhl.html / mis.html）與完整還原檢查
+  node kb.js       # 鍵盤跳至主要內容、焦點外框與 320px 流動排版測試
+  node simtest.js  # 報讀模擬器快捷鍵、語速與修復前後對照測試
+  node aitest.js   # AI 推測管線測試（使用 ai.html 與模擬模型）
+
+說明：
+- 所有腳本皆使用相對路徑（__dirname），不需要手動修改路徑。
+- cs.html / dhl.html / mis.html 是依政大網站文字呈現的問題模式建置的離線模擬頁，並非真實網站的 DOM。
