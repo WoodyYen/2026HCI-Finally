@@ -41,6 +41,9 @@
     reset: "還原全部（恢復網站原樣）"
   };
   let state = { ...DEFAULTS };
+  // v0.8 報讀對照：暫時把頁面切成「原生」或「插件修復後」，不寫入設定（null = 依使用者設定）
+  let viewOverride = null;
+  const fixesOn = () => (viewOverride ? viewOverride === "plugin" : state.fixes);
   const save = () => { try { chrome.storage.local.set({ [KEY]: state, [GLOBAL_KEY]: state }); } catch (e) {} };
 
   /* ═════════════════════════ 2. 變更日誌（可還原） ═════════════════════════
@@ -564,6 +567,7 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after{
   /* ═════════════════════════ 4. 共用工具 ═════════════════════════ */
   const uiZh = !/^(en|ja|ko|de|fr|es)/i.test(navigator.language || "zh");
   const L = (zh, en) => (uiZh ? zh : en);                      // 工具列介面語言：跟瀏覽器
+  const MOD = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || "") ? "Option" : "Alt";   // Mac 的 Alt 鍵叫 Option
   const pageZh = () => /^zh/i.test(document.documentElement.lang || "zh");
   const LP = (zh, en) => (pageZh() ? zh : en);                 // 注入網頁的文字：跟網頁語言
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1170,7 +1174,7 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after{
       ...Object.entries(unresolved).map(([k, set]) => ({ k: k + "（需人工處理）", els: [...set] }))
     ];
     if (document.documentElement.scrollWidth > window.innerWidth + 2) items.push({ k: "頁面需要左右捲動（影響流動排版）", els: [document.documentElement] });
-    if (!state.fixes) {
+    if (!fixesOn()) {
       const byKind = (k, pred) => srItems.filter((it) => it.kind === k && (!pred || pred(it))).map((it) => it.el);
       items.push({ k: "缺少網頁語言", els: document.documentElement.getAttribute("lang") ? [] : [document.documentElement] });
       items.push({ k: "缺少 alt 的圖片", els: byKind("image", (it) => !it.el.hasAttribute("alt")) });
@@ -1275,7 +1279,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
 .box h4{margin:0 0 6px;font-size:15px}
 .danger{background:#fff5f5;border-color:#b00020;color:#b00020;font-weight:700}
 </style>
-<button class="launcher" type="button" aria-expanded="false" aria-label="${L("開啟無障礙工具列", "Open accessibility toolbar")}" title="Alt+Shift+A" hidden>♿</button>
+<button class="launcher" type="button" aria-expanded="false" aria-label="${L("開啟無障礙工具列", "Open accessibility toolbar")}" title="${MOD}+Shift+A" hidden>♿</button>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <section class="panel" role="region" aria-label="${L("無障礙助手", "Accessibility helper")}" hidden>
   <div class="row panel-header"><h2>${L("無障礙助手", "A11y Helper")}</h2><button type="button" data-close>${L("關閉", "Close")}</button></div>
@@ -1309,6 +1313,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   <div class="row" style="margin-top:10px">
     <button type="button" class="primary" data-sim-open>${L("開啟報讀模擬器", "Open simulator")}</button>
     <button type="button" data-sim-compare>${L("修復前後對照", "Compare before/after")}</button>
+    <button type="button" data-sr-compare>${L(`報讀對照（給視障者，${MOD}+Shift+C）`, `Screen reader A/B (${MOD}+Shift+C)`)}</button>
   </div>
   <div id="cmpOut" class="note"></div>
 
@@ -1415,6 +1420,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     });
     root.querySelector("[data-sim-open]").addEventListener("click", () => { setOpen(false); reader.start(); });
     root.querySelector("[data-sim-compare]").addEventListener("click", showCompare);
+    root.querySelector("[data-sr-compare]").addEventListener("click", () => { setOpen(false); compare?.openDialog(); });
     syncControls();
   }
 
@@ -1432,6 +1438,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   function commit(msg) {
     lastSrItems = null;
     if (state.ai && !state.fixes) state.fixes = true;       // AI 命名建立在報讀修復之上
+    if (viewOverride) { viewOverride = null; H.onViewChange?.(); }   // 使用者改設定 → 結束報讀對照
     applyClasses(); syncControls(); save();
     if (!state.ai) [...journal].filter((e) => e.tag === "AI 推測名稱").forEach(revertEntry);
     if (state.fixes) runFixes(); else undoAll();
@@ -1469,7 +1476,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   }
 
   function doScan() {
-    if (state.fixes) runFixes();
+    if (fixesOn()) runFixes();
     const srItems = reader.buildItems();
     lastSrItems = srItems;
     const items = scan(srItems);
@@ -1551,7 +1558,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
       lastSrItems = null;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (state.fixes) runFixes();
+        if (fixesOn()) runFixes();
         if (state.theme !== "none") applyThemeMarkers(state.theme);
         if (state.text || state.spacing || state.narrow) {
           clearReadingLayout();
@@ -1568,6 +1575,8 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
     if (msg?.type === "toggle-panel") { host?.__toggle(); reply({ message: "ok" }); }
     else if (msg?.type === "toggle-sim") { reader.isActive() ? reader.stop() : reader.start(); reply({ message: "ok" }); }
+    else if (msg?.type === "toggle-compare" && compare) { compare.toggleDialog(); reply({ message: "ok" }); }
+    else if (msg?.type === "toggle-native-view" && compare) { compare.toggleView(); reply({ message: compare.viewLabel() }); }
     else if (msg?.type === "preset" && PRESETS[msg.name]) { usePreset(msg.name); reply({ message: L(`已套用：${PRESET_LABEL[msg.name]}`, "Applied") }); }
   });
 
@@ -1596,11 +1605,38 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     },
     afterSimClose: () => { const l = root?.querySelector(".launcher"); if (l && !l.hidden) l.focus(); },
     // 暫時還原所有修復 → 執行 fn → 重新修復（同一個 tick，畫面不會閃）
-    withoutFixes: (fn) => { const had = state.fixes; if (had) undoAll(); try { return fn(); } finally { if (had) { runFixes(true); ai.applyCached(); lastSrItems = null; } } }
+    withoutFixes: (fn) => { const had = fixesOn(); if (had) undoAll(); try { return fn(); } finally { if (had) { runFixes(true); ai.applyCached(); lastSrItems = null; } } },
+    // v0.8 報讀對照：view = "native"（原生網頁）／"plugin"（插件修復後）／null（回到使用者設定）
+    getView: () => (fixesOn() ? "plugin" : "native"),
+    isOverridden: () => !!viewOverride,
+    setView: (v) => {
+      const was = fixesOn();
+      viewOverride = v === "native" || v === "plugin" ? v : null;
+      const now = fixesOn();
+      if (was && !now) undoAll();
+      else if (!was && now) { runFixes(true); ai.applyCached(); startObserver(); }
+      lastSrItems = null;
+      H.onViewChange?.();
+    },
+    // 暫時切到指定版本執行 fn，再切回原狀（同一個 tick，畫面不會閃）
+    withView: (v, fn) => {
+      const prev = viewOverride, was = fixesOn();
+      const want = v === "plugin";
+      if (was === want) return fn();
+      viewOverride = v;
+      if (was) undoAll(); else { runFixes(true); ai.applyCached(); }
+      try { return fn(); } finally {
+        viewOverride = prev;
+        if (was) { runFixes(true); ai.applyCached(); } else undoAll();
+        lastSrItems = null;
+      }
+    },
+    onViewChange: null
   };
   const ai = window.__A11Y_AIPASS(H);
   const reader = window.__A11Y_READER(H);
-  if (window.__A11Y_DEBUG) { window.__a11yAI = ai; window.__a11yReader = reader; }
+  const compare = window.__A11Y_COMPARE ? window.__A11Y_COMPARE(H, reader) : null;
+  if (window.__A11Y_DEBUG) { window.__a11yAI = ai; window.__a11yReader = reader; window.__a11yCompare = compare; }
 
   /* ─────────── v0.7 新增：提供給 voice.js（語音操作與朗讀）的介面，只呼叫既有函式 ─────────── */
   window.__A11Y_CORE = {
@@ -1611,6 +1647,8 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     togglePanel: () => host?.__toggle(),
     simToggle: () => (reader.isActive() ? reader.stop() : reader.start()),
     simActive: () => reader.isActive(),
+    compareToggle: () => compare?.toggleDialog(),
+    compareView: (v) => compare?.switchTo(v),
     accName, visible, contentName, ownText, pageZh,
     isOwnUI: H.isOwnUI
   };

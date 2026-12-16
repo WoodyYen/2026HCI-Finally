@@ -1,4 +1,8 @@
 const statusEl = document.getElementById("status");
+// Mac 的 Alt 鍵叫 Option：按鈕上的快捷鍵說明改成 Mac 的名稱（按鍵本身相同，不需另外設定）
+if (/mac/i.test(navigator.userAgentData?.platform || navigator.platform || "")) {
+  document.querySelectorAll("button").forEach((b) => { b.textContent = b.textContent.replace(/Alt\+Shift\+/g, "Option+Shift+"); });
+}
 const aiEl = document.getElementById("aiStatus");
 const prog = document.getElementById("prog");
 
@@ -8,7 +12,7 @@ async function send(msg) {
   try {
     const res = await chrome.tabs.sendMessage(tab.id, msg);
     statusEl.textContent = res?.message || "完成。";
-    if (msg.type === "toggle-panel" || msg.type === "toggle-sim") window.close();
+    if (msg.type === "toggle-panel" || msg.type === "toggle-sim" || msg.type === "toggle-compare" || msg.type === "toggle-native-view") window.close();
   } catch (e) {
     statusEl.textContent = "此頁面不支援，或請先重新整理頁面。";
   }

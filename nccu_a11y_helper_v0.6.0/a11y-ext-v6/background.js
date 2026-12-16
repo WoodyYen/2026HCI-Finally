@@ -49,7 +49,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // ───── v0.7 新增：語音操作快捷鍵與右鍵「朗讀選取文字」─────
 chrome.commands.onCommand.addListener(async (command) => {
-  const map = { "toggle-voice": { type: "toggle-voice" }, "read-selection": { type: "voice-read-selection" } };
+  const map = { "toggle-voice": { type: "toggle-voice" }, "read-selection": { type: "voice-read-selection" },
+    // v0.8 報讀對照（Chrome 最多只能預設 4 組快捷鍵，這兩組在網頁內已有 Alt+Shift+C／N，也可在 chrome://extensions/shortcuts 另設）
+    "toggle-compare": { type: "toggle-compare" }, "toggle-native-view": { type: "toggle-native-view" } };
   if (!map[command]) return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id) chrome.tabs.sendMessage(tab.id, map[command]).catch(() => {});

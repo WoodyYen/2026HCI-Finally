@@ -212,6 +212,8 @@ window.__A11Y_READER = (H) => {
       default: return [S(it.name, nm)];
     }
   }
+  // 給語音／螢幕閱讀器播報用：不含 [en] 之類的視覺標記
+  const textOf = (it) => segsOf(it).map((s) => s.t).filter(Boolean).join("，");
   const lineOf = (it) => segsOf(it).map((s) => s.t + (s.lang !== pageTag() && s.lang !== "en-US" || (s.lang === "en-US" && pageTag() !== "en-US") ? ` [${s.lang.split("-")[0]}]` : "")).join("，");
 
   /* ─────────── 語音 ─────────── */
@@ -421,5 +423,5 @@ window.__A11Y_READER = (H) => {
     return { before: summarize(before), after: summarize(after), changes };
   }
 
-  return { start, stop, compare, isActive: () => active, buildItems, lineOf, setRate, _debug: () => ({ items, idx, playing, rate }) };
+  return { start, stop, compare, isActive: () => active, buildItems, lineOf, textOf, setRate, _debug: () => ({ items, idx, playing, rate }) };
 };

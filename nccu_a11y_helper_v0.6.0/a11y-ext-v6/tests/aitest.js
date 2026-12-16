@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const assert=require('assert'); const fs=require('fs'); const path=require('path');
-const ext=path.join(__dirname,'..'); const files=['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','content.js'];
+const ext=path.join(__dirname,'..'); const files=['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','compare.js','content.js'];
 const scripts=files.map(f=>fs.readFileSync(path.join(ext,f),'utf8'));
 const chromeStub=`window.__A11Y_DEBUG=1;window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){}},sendMessage:async(m)=>{if(m&&m.type==='ai-capture'&&window.__mockShot)return {dataUrl:window.__mockShot};return {state:'no-api'};}}};`;
 const mockLM=(avail)=>`

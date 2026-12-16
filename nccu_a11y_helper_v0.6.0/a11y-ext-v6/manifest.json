@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NCCU A11y Helper",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Adds assistive accessibility annotations to web pages.",
   "permissions": ["storage", "activeTab", "offscreen", "contextMenus"],
   "action": {
@@ -27,12 +27,18 @@
     "read-selection": {
       "suggested_key": { "default": "Alt+Shift+S" },
       "description": "Read the selected text aloud"
+    },
+    "toggle-compare": {
+      "description": "Screen reader comparison dialog (in-page default: Alt+Shift+C)"
+    },
+    "toggle-native-view": {
+      "description": "Switch original page / fixed page (in-page default: Alt+Shift+N)"
     }
   },
   "content_scripts": [
     {
       "matches": ["https://*/*", "http://*/*"],
-      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "content.js", "pinyin-data.js", "voice.js"],
+      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "compare.js", "content.js", "pinyin-data.js", "voice.js"],
       "run_at": "document_idle"
     }
   ]

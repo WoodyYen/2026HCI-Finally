@@ -2,7 +2,7 @@
 // 執行：node voicetest.js   （若無 Playwright 內建 Chromium，可用 PW_CHANNEL=chrome node voicetest.js）
 const { chromium } = require('playwright'); const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const ext = path.join(__dirname, '..');
-const files = ['profiles.js', 'namer.js', 'ai-core.js', 'ai-pass.js', 'reader.js', 'content.js', 'pinyin-data.js', 'voice.js'];
+const files = ['profiles.js', 'namer.js', 'ai-core.js', 'ai-pass.js', 'reader.js', 'compare.js', 'content.js', 'pinyin-data.js', 'voice.js'];
 const scripts = files.map(f => fs.readFileSync(path.join(ext, f), 'utf8'));
 const stub = `window.__A11Y_DEBUG=1;window.__utt=[];
  window.SpeechSynthesisUtterance=function(t){this.text=t;this.rate=1;this.lang='';};

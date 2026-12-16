@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const assert=require('assert'); const fs=require('fs'); const path=require('path');
-const ext=path.join(__dirname,'..'); const scripts=['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','content.js'].map(f=>fs.readFileSync(path.join(ext,f),'utf8'));
+const ext=path.join(__dirname,'..'); const scripts=['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','compare.js','content.js'].map(f=>fs.readFileSync(path.join(ext,f),'utf8'));
 const stub=`window.__A11Y_DEBUG=1;window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){}}}};`;
 const sh=(p,fn,a)=>p.evaluate(([f,x])=>{const r=document.getElementById('a11y-helper-host').shadowRoot;return new Function('r','a','return ('+f+')(r,a)')(r,x)},[fn.toString(),a]);
 async function load(b,name,url,vp){const c=await b.newContext({viewport:vp||{width:1100,height:760},locale:'zh-TW'});const p=await c.newPage();
