@@ -24,7 +24,8 @@
     fixes: false,       // 報讀修復（改 DOM 屬性，可完整還原）
     ai: false,          // AI 推測圖示按鈕名稱（Gemini Nano，本機）
     aiLevel: 3,         // AI 線索：1 = 結構；2 = 結構 + 文字；3 = 結構 + 文字 + 截圖；4 = 僅截圖
-    rate: 1             // 報讀模擬器語速（0.5–3 倍）
+    rate: 1,            // 報讀模擬器語速（0.5–3 倍）
+    srDetail: 1         // v0.9 逐項移動時的提示：0 簡潔／1 加操作方式／2 再加位置
   };
   const PRESETS = {
     screenreader: { ...DEFAULTS, underline: true, focus: true, fixes: true },
@@ -1446,7 +1447,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     say(msg); renderDetails();
   }
   function usePreset(name) {
-    state = { ...PRESETS[name], rate: state.rate, ai: name === "reset" ? false : state.ai, aiLevel: state.aiLevel };
+    state = { ...PRESETS[name], rate: state.rate, srDetail: state.srDetail, ai: name === "reset" ? false : state.ai, aiLevel: state.aiLevel };
     if (name === "reset") clearFlags();
     commit(L(`已套用：${PRESET_LABEL[name]}`, `Applied: ${PRESET_LABEL[name]}`));
     if (state.fixes) say(L(`已套用「${PRESET_LABEL[name]}」。報讀修復 ${summary().reduce((a, [, n]) => a + n, 0)} 處。`, "Applied."));
@@ -1635,8 +1636,11 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
   };
   const ai = window.__A11Y_AIPASS(H);
   const reader = window.__A11Y_READER(H);
+  // v0.9 引導層（位置、操作方式、按下並回報結果、明顯的框），模擬器／對照／語音共用
+  const guide = window.__A11Y_GUIDE ? window.__A11Y_GUIDE(H, reader) : null;
+  H.guide = guide;
   const compare = window.__A11Y_COMPARE ? window.__A11Y_COMPARE(H, reader) : null;
-  if (window.__A11Y_DEBUG) { window.__a11yAI = ai; window.__a11yReader = reader; window.__a11yCompare = compare; }
+  if (window.__A11Y_DEBUG) { window.__a11yAI = ai; window.__a11yReader = reader; window.__a11yCompare = compare; window.__a11yGuide = guide; }
 
   /* ─────────── v0.7 新增：提供給 voice.js（語音操作與朗讀）的介面，只呼叫既有函式 ─────────── */
   window.__A11Y_CORE = {
@@ -1649,6 +1653,9 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     simActive: () => reader.isActive(),
     compareToggle: () => compare?.toggleDialog(),
     compareView: (v) => compare?.switchTo(v),
+    guide,
+    buildItems: () => reader.buildItems(),
+    textOf: (it) => reader.textOf(it),
     accName, visible, contentName, ownText, pageZh,
     isOwnUI: H.isOwnUI
   };

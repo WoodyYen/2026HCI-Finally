@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const ext = path.join(__dirname, '..');
-const scripts = ['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','compare.js','content.js'].map(f=>fs.readFileSync(path.join(ext, f),'utf8'));
+const scripts = ['profiles.js','namer.js','ai-core.js','ai-pass.js','reader.js','guide.js','compare.js','content.js'].map(f=>fs.readFileSync(path.join(ext, f),'utf8'));
 const axeSrc = fs.readFileSync(path.join(__dirname, 'node_modules/axe-core/axe.min.js'),'utf8');
 const stub = `window.__A11Y_DEBUG=1;window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){}}}};`;
 const SITES = [

@@ -95,6 +95,10 @@ window.__A11Y_COMPARE = (H, reader) => {
     } else detail = L("目前沒有焦點元素，按 Tab 移到元素後再切換，可比較該元素的唸法。", "No focused element.");
     H.setView(to);
     if (target && !target.isConnected) document.body.focus();
+    if (target && target.isConnected && H.guide) {
+      detail += L(`位置：${H.guide.whereText(target, 1)}。`, "");
+      H.guide.spotlight(target, H.guide.brief(target), { sub: viewName(to), ms: 3500, scroll: false });
+    }
     // 「不會儲存」只在第一次說，避免報讀器每次都重複唸
     const note = H.isOverridden() && !toldTemp ? L("此切換是暫時的，不會儲存。", "") : "";
     if (note) toldTemp = true;
@@ -256,7 +260,7 @@ window.__A11Y_COMPARE = (H, reader) => {
               "Then press VO+F3 (VO = Control+Option, add Fn on laptops) to hear VoiceOver re-read the element.")
           : L("切換後按 NVDA+Tab（JAWS：Insert+Tab），可聽你的報讀器重新唸目前元素。", "Then press NVDA+Tab to hear your screen reader re-read the element.")),
         mk("li", {}, L(`${K("C")}：開啟或關閉這個對話框。對話框內可用 H 鍵瀏覽各段標題${MAC ? "（VoiceOver 請先開啟快速瀏覽，或用 VO+Command+H）" : ""}。`, `${K("C")}: open/close this dialog.`)),
-        mk("li", {}, L("逐項差異中的「前往」按鈕會關閉對話框，並把焦點移到該元素。", "\"Go\" buttons move focus to the element.")),
+        mk("li", {}, L("逐項差異中的「前往」按鈕會關閉對話框、把焦點移到該元素，並唸出它的位置與操作方式。", "\"Go\" buttons move focus to the element.")),
         mk("li", {}, L("切換只是暫時的，不會儲存；換頁或改任何設定就會回到原本狀態。唸法是依無障礙樹近似推算，以你的報讀器實際唸出為準。", "Switching is temporary. Readings are approximations."))));
     dlg.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); closeDialog(); return; }
@@ -355,14 +359,12 @@ window.__A11Y_COMPARE = (H, reader) => {
   function goTo(target) {
     closeDialog();
     if (!target.isConnected) return;
-    target.scrollIntoView({ block: "center" });
-    if (target.matches(FOCUSABLE) && !target.disabled) { target.focus(); return; }
-    const had = target.hasAttribute("tabindex");
-    if (!had) {
-      target.setAttribute("tabindex", "-1");
-      target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
-    }
-    target.focus();
+    const G = H.guide;
+    if (!G) { target.scrollIntoView({ block: "center" }); target.focus(); return; }
+    G.focusEl(target);
+    const how = G.howText(target);
+    G.spotlight(target, G.brief(target), { sub: how, ms: 5000 });
+    announce(L(`已移到${G.brief(target)}。${G.whereText(target, 1)}。${how}`, "Moved."));
   }
 
   function copyText() {

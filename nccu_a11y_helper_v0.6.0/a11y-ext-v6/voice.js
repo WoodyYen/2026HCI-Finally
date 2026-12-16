@@ -17,7 +17,8 @@
   const $$ = (sel, r = document) => [...r.querySelectorAll(sel)];
 
   /* ═════════════════════ 設定 ═════════════════════ */
-  let cfg = { on: false, ts: 0, lang: "zh-TW", local: false, feedback: false, rate: 1, collapsed: false };
+  // v0.9：語音回饋預設開啟（視障者看不到面板上的文字）；麥克風聽到的回饋內容會被當成回音略過
+  let cfg = { on: false, ts: 0, lang: "zh-TW", local: false, feedback: true, rate: 1, collapsed: false };
   const saveCfg = () => { try { chrome.storage.local.set({ [CFG_KEY]: cfg }); } catch (e) {} };
 
   /* ═════════════════════ 正規化與中文數字 ═════════════════════ */
@@ -76,7 +77,7 @@
       u.rate = cfg.rate;
       u.onend = () => { if (my !== tts.id || tts.state !== "playing") return; tts.lastEnd = Date.now(); tts.i++; next(); };
       u.onerror = (e) => { if (my !== tts.id || e.error === "interrupted" || e.error === "canceled") return; tts.i++; next(); };
-      tts.spoken = text;
+      tts.spoken = text; tts.fromFb = false;
       setStatusTTS(`朗讀中 ${tts.i + 1}/${tts.chunks.length}：${text.slice(0, 40)}${text.length > 40 ? "…" : ""}`);
       syn.speak(u);
     };
@@ -113,13 +114,14 @@
     renderTTS(); if (was) setStatusTTS("已停止朗讀");
     return was;
   }
-  // 簡短語音回饋（預設關閉，避免被麥克風聽回去造成誤觸發）
+  // 語音回饋（v0.9 起預設開啟；唸出的內容會記在 tts.spoken，被麥克風聽回去時由 isEcho() 略過）
   function feedback(msg, force) {
-    if (!syn || !(cfg.feedback || force) || tts.state === "playing") return;
+    // 朗讀中或暫停中都不唸回饋：回饋前的 cancel() 會清掉暫停中的朗讀，之後就無法「繼續」
+    if (!syn || !(cfg.feedback || force) || tts.state !== "idle") return;
     syn.cancel();
     const u = new SpeechSynthesisUtterance(msg);
     u.lang = cfg.lang; const v = voiceFor(cfg.lang); if (v) u.voice = v; u.rate = Math.max(1, cfg.rate);
-    tts.spoken = msg; u.onend = () => { tts.lastEnd = Date.now(); };
+    tts.spoken = msg; tts.fromFb = true; u.onend = () => { tts.lastEnd = Date.now(); };
     syn.speak(u);
   }
 
@@ -221,11 +223,15 @@
   addEventListener("scroll", refreshNumbers, true);
   addEventListener("resize", refreshNumbers);
 
-  function flash(el) {
+  const G = CORE.guide;
+  function flash(el, sub) {
+    if (G) { G.spotlight(el, G.brief(el), { sub: sub ?? G.howText(el), ms: 3500 }); return; }
     const prev = el.style.outline, prevOff = el.style.outlineOffset;
     el.style.outline = "4px solid #ffbf00"; el.style.outlineOffset = "2px";
     setTimeout(() => { el.style.outline = prev; el.style.outlineOffset = prevOff; }, 900);
   }
+  // 唸給視障者聽的元素描述：種類＋名稱，再加位置（區域、第幾個）與操作方式
+  const describe = (el, withHow = true) => (G ? `${G.brief(el)}，${G.whereText(el, 1)}${withHow && G.howText(el) ? `。${G.howText(el)}` : ""}` : `「${labelOf(el)}」`);
   const isTextField = (el) => el.isContentEditable || el.tagName === "TEXTAREA" ||
     (el.tagName === "INPUT" && !/^(button|submit|reset|checkbox|radio|file|image|range|color|hidden)$/i.test(el.type)) ||
     /^(textbox|combobox|searchbox)$/.test(el.getAttribute?.("role") || "");
@@ -276,6 +282,15 @@
     if (numbersOn && numbersSubset) hideNumbers();
     if (isTextField(el)) { el.focus(); return `已移到輸入欄「${name}」，可說「聽寫」或「輸入 …」`; }
     if (el.tagName === "SELECT") { el.focus(); try { el.showPicker(); } catch (e) {} return `已開啟下拉選單「${name}」`; }
+    if (G) {
+      const where = G.whereText(el, 1);
+      G.activate(el).then((res) => {
+        if (numbersOn && !numbersSubset) showNumbers();
+        if (pending) return;          // 已經在問「確定或取消」，不要蓋掉確認提示
+        status(`「${name}」：${res}`, "ok"); feedback(res);
+      });
+      return `按下「${name}」（${where}）`;
+    }
     el.focus({ preventScroll: true });
     el.click();
     setTimeout(() => { if (numbersOn && !numbersSubset) showNumbers(); }, 400);
@@ -297,8 +312,9 @@
   function focusByName(q) {
     const m = findByName(q);
     if (!m.length) return { fail: `找不到「${q}」` };
-    m[0].focus(); flash(m[0]);
-    return `焦點已移到「${labelOf(m[0])}」`;
+    if (G) G.focusEl(m[0]); else m[0].focus();
+    flash(m[0]);
+    return `焦點已移到${describe(m[0])}`;
   }
 
   function scroller() {
@@ -336,7 +352,7 @@
     let i = list.indexOf(document.activeElement);
     i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
     list[i].focus(); flash(list[i]);
-    return `焦點：「${labelOf(list[i])}」`;
+    return `焦點：${describe(list[i])}`;
   }
   function pressEnter() {
     const el = document.activeElement;
@@ -420,7 +436,50 @@
 
   /* ═════════════════════ 指令表 ═════════════════════ */
   const T = (n) => CORE.getState().text;
+  /* ─────────── v0.9：給視障者的「位置、操作、列出」 ─────────── */
+  const focused = () => { const a = document.activeElement; return a && a !== document.body && !isOwn(a) ? a : null; };
+  function whereAmI() {
+    const el = focused();
+    if (!el) return { fail: "目前沒有焦點項目。可說「下一個」移到第一個項目，或說「列出按鈕」" };
+    flash(el);
+    return G ? `${G.brief(el)}。${G.whereText(el, 2)}。${G.howText(el)}` : `焦點：「${labelOf(el)}」`;
+  }
+  function howToUse() {
+    const el = focused();
+    if (!el) return { fail: "目前沒有焦點項目" };
+    flash(el);
+    return G ? `${G.brief(el)}：${G.howText(el) || "這個項目不能操作"}` : `「${labelOf(el)}」`;
+  }
+  const LIST_KIND = {
+    按鈕: (el) => /^(BUTTON)$/.test(el.tagName) || el.getAttribute("role") === "button" || (el.tagName === "INPUT" && /^(button|submit|reset|image)$/i.test(el.type)),
+    連結: (el) => el.tagName === "A" && el.getAttribute("role") !== "button",
+    欄位: (el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !/^(button|submit|reset|image)$/i.test(el.type || ""),
+    項目: () => true
+  };
+  let listing = null;   // { kind, list, from }
+  function listItems(kindWord) {
+    const kind = LIST_KIND[kindWord] ? kindWord : "項目";
+    const all = clickables(true).filter(LIST_KIND[kind]);
+    if (!all.length) return { fail: `畫面上沒有${kind}。可說「向下捲動」後再列出` };
+    listing = { kind, list: all, from: 0 };
+    showNumbers(all);
+    return speakPage();
+  }
+  function speakPage() {
+    if (!listing) return { fail: "請先說「列出按鈕」或「列出連結」" };
+    const { list, from, kind } = listing;
+    const part = list.slice(from, from + 8);
+    if (!part.length) { return { fail: `${kind}已經列完了，共 ${list.length} 個` }; }
+    listing.from += part.length;
+    const words = part.map((el, i) => `${from + i + 1}，${G ? G.nameOf(el) || "沒有名稱" : labelOf(el)}`).join("；");
+    const more = listing.from < list.length ? `。還有 ${list.length - listing.from} 個，說「繼續」聽下去` : "";
+    return `畫面上有 ${list.length} 個${kind}：${words}${more}。說「點」加編號就能按下，例如「點 1」`;
+  }
   const CMDS = [
+    { id: "whereAmI", re: /^(這是哪裡|這裡是哪裡|我在哪裡?|現在在哪裡?|目前位置|焦點在哪裡?|目前焦點|唸出焦點|whereami)$/, run: () => whereAmI() },
+    { id: "howTo", re: /^(這個)?(怎麼用|怎麼操作|要怎麼按|怎麼按|如何操作)(這個)?$/, run: () => howToUse() },
+    { id: "list", re: /^(列出|唸出|念出|讀出|有哪些|畫面上有哪些|這裡有哪些)(畫面上的?|這裡的?|所有的?)?(按鈕|連結|欄位|項目|可以按的(東西)?)$/, run: (m) => listItems(m[3] === "可以按的" || m[3]?.startsWith("可以按") ? "項目" : m[3]) },
+    { id: "listMore", re: /^(繼續|繼續列出|還有呢|還有哪些|下一組|下面幾個)$/, run: () => (listing && listing.from < listing.list.length ? speakPage() : null) },
     { id: "help", re: /^(說明|幫助|有哪些指令|指令(列表|清單)?|我可以說什麼|你可以做什麼|help|whatcanisay)$/, run: () => { openSection("help"); return "已顯示指令清單"; } },
     // 較口語的問法：「告訴我你可以說的指令」「有什麼指令可以用」「怎麼用」「使用說明」（不吃掉以點擊、輸入開頭的指令）
     { id: "help", re: /^(?!點|按|打開|開啟|前往|移到|輸入|打字)(?=.*(指令|命令|口令|說明|幫助|怎麼用|如何使用|怎麼操作|可以說什麼|能說什麼|可以做什麼|能做什麼)).*(指令|命令|口令|說明|幫助|用|操作|什麼)$/, run: () => { openSection("help"); return "已顯示指令清單"; } },
@@ -503,7 +562,12 @@
     return `已套用：${CORE.presetLabel(name)}`;
   }
   function parse(n) {
-    for (const c of CMDS) { const m = n.match(c.re); if (m) return { c, m }; }
+    for (const c of CMDS) {
+      const m = n.match(c.re);
+      if (!m) continue;
+      if (c.id === "listMore" && !(listing && listing.from < listing.list.length && !(tts.state === "paused"))) continue;   // 沒有列表時「繼續」＝繼續朗讀
+      return { c, m };
+    }
     return null;
   }
   /* 常見同音誤聽更正：只在原句對不上任何指令時才套用，所以原本聽對的句子不受影響。
@@ -543,7 +607,7 @@
     "長者模式", "螢幕閱讀器模式", "閱讀模式", "大按鈕模式", "還原全部", "開啟工具列", "報讀模擬器", "報讀對照", "切換原生網頁", "切換插件版本",
     "顯示編號", "隱藏編號", "向下捲動", "向上捲動", "往下一點", "往上一點", "捲到最上面", "捲到最下面", "開始往下捲", "開始往上捲",
     "回上一頁", "重新整理", "跳到主要內容", "下一個", "上一個", "按enter", "聽寫", "開始聽寫", "結束聽寫",
-    "開啟語音回饋", "關閉語音回饋", "確定", "取消"];
+    "開啟語音回饋", "關閉語音回饋", "確定", "取消", "這是哪裡", "我在哪裡", "怎麼操作", "列出按鈕", "列出連結", "列出欄位", "繼續列出"];
   let pyIndex = null;
   const pyKey = (arr) => arr.join(" ");
   function phoneticFix(n) {
@@ -671,6 +735,8 @@
   function isEcho(n) {
     const speaking = (syn && syn.speaking) || Date.now() - tts.lastEnd < 700;
     if (!speaking || n.length < 2) return false;
+    // 短回饋常會提示「可說『聽寫』」：使用者照著說的短指令不算回音；麥克風錄到的回音通常是一整段（4 字以上）
+    if (tts.fromFb && n.length < 4) return false;
     return norm(tts.spoken).includes(n);
   }
   function handle(raw, conf) {
@@ -722,7 +788,7 @@
   }
   function show(r) {
     if (r && r.fail) { status(r.fail, "warn"); feedback(r.fail); }
-    else if (r) { status(r, "ok"); feedback(r); }
+    else if (r) { status(r, "ok"); if (!pending) feedback(r); }
   }
 
   /* ═════════════════════ 語音辨識（SpeechRecognition） ═════════════════════ */
@@ -852,6 +918,8 @@ ul{margin:4px 0;padding-left:18px;font-size:13.5px}
     ["編號", "顯示編號 → 說「5」或「點 5」；隱藏編號"],
     ["捲動", "向下／向上捲動、往下一點、捲到最上面／最下面、開始往下捲 → 停"],
     ["焦點", "下一個／上一個、移到 ＋名稱、跳到主要內容、按 Enter"],
+    ["位置", "這是哪裡（唸出焦點項目的區域、第幾個、操作方式）、怎麼操作"],
+    ["列出", "列出按鈕／列出連結／列出欄位 → 唸出編號與名稱，再說「點 3」；繼續（聽下一組）"],
     ["聽寫", "聽寫 → 直接說內容；逗號／句號／換行／刪除／結束聽寫；或「輸入 ＋文字」"],
     ["朗讀", "朗讀選取文字／朗讀這頁、暫停、繼續、停止朗讀"],
     ["視覺", "放大文字、縮小文字、開啟／關閉高對比、深色模式、黑底黃字、加寬行距、連結底線、放大按鈕"],
@@ -889,7 +957,7 @@ ul{margin:4px 0;padding-left:18px;font-size:13.5px}
     <label>辨識語言<select data-o="lang"><option value="zh-TW">中文（台灣）</option><option value="en-US">English (US)</option></select></label>
     <label><input type="checkbox" data-o="local">本機辨識（離線，需 Chrome 支援 processLocally）</label>
     <div class="localSt" style="font-size:13px;color:#555"></div>
-    <label><input type="checkbox" data-o="feedback">語音回饋（朗讀執行結果）</label>
+    <label><input type="checkbox" data-o="feedback">語音回饋（唸出結果、位置與操作方式；視障者請保持開啟）</label>
     <label>朗讀速度<select data-o="rate"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
   </details>
   <details data-sec="stats"><summary>驗證紀錄（辨識率／誤觸發／任務指令數）</summary>

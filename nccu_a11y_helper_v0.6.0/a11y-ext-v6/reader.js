@@ -264,11 +264,61 @@ window.__A11Y_READER = (H) => {
     const it = items[idx]; if (!it) return;
     it.el.classList.add("a11y-sr-current");
     it.el.scrollIntoView({ block: "center", behavior: "auto" });
+    // v0.9：高對比粗框＋周圍變暗，框旁顯示正在唸的文字與操作方式
+    if (H.guide && it.el !== document.body) H.guide.spotlight(it.el, textOf(it), { sub: interactive(it) ? H.guide.howText(it.el) : "", scroll: false });
+  }
+  /* ─────────── v0.9：位置與操作提示 ─────────── */
+  const interactive = (it) => /^(link|button|form|frame)$/.test(it.kind);
+  const detail = () => { const d = H.getState().srDetail; return d == null ? 1 : d; };   // 0 簡潔／1 標準／2 詳細
+  function hintSegs(it, force) {
+    const G = H.guide; if (!G || !it) return [];
+    const d = force ? 2 : detail();
+    const out = [];
+    if (d >= 1 && interactive(it)) { const h = G.howText(it.el); if (h) out.push(h); }
+    if (d >= 2) { const w = G.whereText(it.el, 2); if (w) out.push(w); }
+    return out.map((t) => ({ t, lang: pageTag() }));
+  }
+  // W：這是哪裡（不論詳細程度，一律完整說明）
+  function whereAmI() {
+    const it = items[idx]; if (!it || !H.guide) return;
+    playing = false;
+    const segs = [...segsOf(it), ...hintSegs(it, true)];
+    if (ui) ui.cap.textContent = segs.map((s) => s.t).join("。");
+    speakSegs(segs);
+  }
+  // Enter：在網頁上真的按下目前項目，唸出結果，並重新整理朗讀項目（停在同一個元素）
+  function pressCurrent() {
+    const it = items[idx]; if (!it || !H.guide) return;
+    if (!interactive(it)) { speakSegs([{ t: T("這個項目不能操作。用 K、B、F 可以跳到連結、按鈕、表單欄位", "This item can't be activated."), lang: pageTag() }]); return; }
+    playing = false;
+    const el = it.el;
+    speakSegs([{ t: T(`按下${H.guide.brief(el)}`, "Activating"), lang: pageTag() }]);
+    const done = H.guide.activate(el);
+    if (ui) ui.bar.focus();
+    done.then((res) => {
+      if (!active) return;
+      items = buildItems();
+      const j = items.findIndex((x) => x.el === el);
+      if (j >= 0) idx = j;
+      highlight(); render();
+      if (ui) ui.cap.textContent = res;
+      speakSegs([{ t: res, lang: pageTag() }]);
+    });
+  }
+  // Shift+Enter：把真正的鍵盤焦點移到這裡並關閉模擬器，交給使用者自己的螢幕閱讀器或鍵盤繼續操作
+  function handOver() {
+    const it = items[idx]; if (!it || !H.guide) return;
+    const el = it.el;
+    stop(true);
+    H.guide.focusEl(el);
+    H.guide.spotlight(el, T(`鍵盤焦點在這裡：${H.guide.brief(el)}`, "Keyboard focus is here"), { sub: H.guide.howText(el), ms: 4000 });
+    speakSegs([{ t: T(`模擬器已關閉，鍵盤焦點已移到${H.guide.brief(el)}。${H.guide.howText(el)}`, "Simulator closed; focus moved."), lang: pageTag() }]);
   }
   function render() {
     if (!ui) return;
     const it = items[idx];
     ui.cap.textContent = it ? lineOf(it) : T("（沒有可朗讀的內容）", "(nothing to read)");
+    ui.detail.value = String(detail());
     ui.cap.classList.toggle("bad", !!it?.flag && it.flag === "unnamed");
     ui.count.textContent = items.length ? `${idx + 1} / ${items.length}` : "0 / 0";
     ui.play.textContent = playing ? T("⏸ 暫停", "⏸ Pause") : T("▶ 連續朗讀", "▶ Read all");
@@ -278,7 +328,10 @@ window.__A11Y_READER = (H) => {
   function speakCurrent() {
     const it = items[idx]; if (!it) return;
     render();
-    speakSegs(segsOf(it), () => { if (playing && idx < items.length - 1) { idx++; highlight(); speakCurrent(); } else if (playing) { playing = false; render(); } });
+    // 逐項移動時才加上操作／位置提示；連續朗讀時保持簡潔（同真實報讀器）
+    const extra = playing ? [] : hintSegs(it);
+    if (ui && extra.length) ui.cap.textContent = lineOf(it) + "。" + extra.map((s) => s.t).join("。");
+    speakSegs([...segsOf(it), ...extra], () => { if (playing && idx < items.length - 1) { idx++; highlight(); speakCurrent(); } else if (playing) { playing = false; render(); } });
   }
   function go(i, auto) {
     if (!items.length) return;
@@ -351,11 +404,17 @@ window.__A11Y_READER = (H) => {
     const cap = mk("div", { class: "cap", "aria-live": "off" });
     const count = mk("span", {}, "0 / 0");
     const close = mk("button", { type: "button", onclick: () => stop() }, L("結束", "Close"));
+    const whereB = mk("button", { type: "button", onclick: whereAmI }, L("📍 這是哪裡（W）", "📍 Where (W)"));
+    const pressB = mk("button", { type: "button", onclick: pressCurrent }, L("👆 按下它（Enter）", "👆 Activate (Enter)"));
+    const handB = mk("button", { type: "button", onclick: handOver }, L("⌨ 把焦點移到這裡（Shift+Enter）", "⌨ Focus here (Shift+Enter)"));
+    const detailSel = mk("select", { "aria-label": L("提示詳細程度", "Hint detail"), onchange: (e) => { H.setState({ srDetail: Number(e.target.value) }); speakCurrent(); } },
+      [["0", L("簡潔（只唸名稱）", "Brief")], ["1", L("標準（加操作方式）", "Standard (+how)")], ["2", L("詳細（再加位置）", "Detailed (+where)")]].map(([v, t]) => mk("option", { value: v }, t)));
     const help = mk("div", { class: "help" }, L(
-      "鍵盤（焦點在此控制列時）：Space 連續朗讀／暫停　←→ 上一項／下一項　H 標題　D 地標　K 連結　B 按鈕　F 欄位　G 圖片　M 主要內容　S 跳過區塊　＋／－ 調速　Enter 點擊目前項目　Esc 結束　（Shift＋字母＝往前）",
-      "Keys (bar focused): Space play/pause, ←→ prev/next, H D K B F G M S jump, +/- rate, Enter activate, Esc close (Shift = backward)"));
+      "鍵盤（焦點在此控制列時）：Space 連續朗讀／暫停　←→ 上一項／下一項　H 標題　D 地標　K 連結　B 按鈕　F 欄位　G 圖片　M 主要內容　S 跳過區塊　＋／－ 調速　W 這是哪裡　Enter 按下目前項目並唸出結果　Shift+Enter 把鍵盤焦點移到這裡　Esc 結束　（Shift＋字母＝往前）",
+      "Keys (bar focused): Space play/pause, ←→ prev/next, H D K B F G M S jump, +/- rate, W where, Enter activate, Shift+Enter focus here, Esc close (Shift = backward)"));
     bar.append(
       mk("div", { class: "row" }, play, prev, next, skip, main, count, close),
+      mk("div", { class: "row" }, whereB, pressB, handB, mk("label", {}, L("提示：", "Hints:"), detailSel)),
       mk("div", { class: "row" }, mk("label", {}, L("導覽：", "Navigate:"), mode_), mk("label", {}, L("速度：", "Rate:"), rateIn, rateOut), ...quick, mk("label", {}, muteBox, L("靜音（只看字幕）", "Mute"))),
       cap, help);
     bar.addEventListener("keydown", (e) => {
@@ -374,11 +433,13 @@ window.__A11Y_READER = (H) => {
       else if (e.key === "-") setRate(rate - 0.25);
       else if (e.key === "Home") go(0);
       else if (e.key === "End") go(items.length - 1);
-      else if (e.key === "Enter") { const it = items[idx]; if (it && /^(link|button|form)$/.test(it.kind)) it.el.click(); }
+      else if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); handOver(); }
+      else if (e.key === "Enter") { e.preventDefault(); pressCurrent(); }
+      else if (k === "w") { e.preventDefault(); whereAmI(); }
       else if (e.key === "Escape") stop();
     });
     root.appendChild(bar);
-    ui = { bar, play, cap, count, rate: rateIn, rateOut, mode: mode_ };
+    ui = { bar, play, cap, count, rate: rateIn, rateOut, mode: mode_, detail: detailSel };
   }
 
   function start() {
@@ -390,13 +451,14 @@ window.__A11Y_READER = (H) => {
     highlight(); render();
     ui.bar.focus();
     if (!items.length) return;
-    speakSegs([{ t: T(`報讀模擬器開始，共 ${items.length} 個項目。按空白鍵連續朗讀，H 跳標題，D 跳地標。`, `Simulator started, ${items.length} items.`), lang: pageTag() }]);
+    speakSegs([{ t: T(`報讀模擬器開始，共 ${items.length} 個項目。按空白鍵連續朗讀，方向鍵逐項移動，H 跳標題，D 跳地標，W 說明位置，Enter 按下目前項目。`, `Simulator started, ${items.length} items.`), lang: pageTag() }]);
   }
-  function stop() {
-    active = false; playing = false; stopSpeech();
+  function stop(keepSpeech) {
+    active = false; playing = false; if (!keepSpeech) stopSpeech();
+    H.guide?.clearSpot();
     $$(".a11y-sr-current").forEach((e) => e.classList.remove("a11y-sr-current"));
     if (ui) ui.bar.hidden = true;
-    H.afterSimClose && H.afterSimClose();
+    if (!keepSpeech) H.afterSimClose && H.afterSimClose();
   }
 
   /* ─────────── 修復前後對照 ─────────── */
@@ -423,5 +485,5 @@ window.__A11Y_READER = (H) => {
     return { before: summarize(before), after: summarize(after), changes };
   }
 
-  return { start, stop, compare, isActive: () => active, buildItems, lineOf, textOf, setRate, _debug: () => ({ items, idx, playing, rate }) };
+  return { start, stop, compare, isActive: () => active, buildItems, lineOf, textOf, roleOf, whereAmI, pressCurrent, setRate, _debug: () => ({ items, idx, playing, rate }) };
 };

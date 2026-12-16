@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NCCU A11y Helper",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Adds assistive accessibility annotations to web pages.",
   "permissions": ["storage", "activeTab", "offscreen", "contextMenus"],
   "action": {
@@ -38,7 +38,7 @@
   "content_scripts": [
     {
       "matches": ["https://*/*", "http://*/*"],
-      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "compare.js", "content.js", "pinyin-data.js", "voice.js"],
+      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "guide.js", "compare.js", "content.js", "pinyin-data.js", "voice.js"],
       "run_at": "document_idle"
     }
   ]

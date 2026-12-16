@@ -2,12 +2,12 @@
 // 執行：node voicetest.js   （若無 Playwright 內建 Chromium，可用 PW_CHANNEL=chrome node voicetest.js）
 const { chromium } = require('playwright'); const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const ext = path.join(__dirname, '..');
-const files = ['profiles.js', 'namer.js', 'ai-core.js', 'ai-pass.js', 'reader.js', 'compare.js', 'content.js', 'pinyin-data.js', 'voice.js'];
+const files = ['profiles.js', 'namer.js', 'ai-core.js', 'ai-pass.js', 'reader.js', 'guide.js', 'compare.js', 'content.js', 'pinyin-data.js', 'voice.js'];
 const scripts = files.map(f => fs.readFileSync(path.join(ext, f), 'utf8'));
 const stub = `window.__A11Y_DEBUG=1;window.__utt=[];
  window.SpeechSynthesisUtterance=function(t){this.text=t;this.rate=1;this.lang='';};
- Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,paused:false,_q:null,cancel(){this.speaking=false;this.paused=false;},pause(){this.paused=true;},resume(){this.paused=false;},
-   speak(u){window.__utt.push({t:u.text,rate:u.rate,lang:u.lang});this.speaking=true;const me=this;setTimeout(()=>{if(me.paused)return;me.speaking=false;u.onend&&u.onend()},400)},getVoices(){return []},addEventListener(){}}});
+ Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,paused:false,_q:null,cancel(){this.speaking=false;this.paused=false;this._id=(this._id||0)+1;},pause(){this.paused=true;},resume(){this.paused=false;},
+   speak(u){window.__utt.push({t:u.text,rate:u.rate,lang:u.lang});this.speaking=true;const me=this,id=(me._id=(me._id||0)+1);setTimeout(()=>{if(me.paused||id!==me._id)return;me.speaking=false;u.onend&&u.onend()},400)},getVoices(){return []},addEventListener(){}}});
  window.SpeechRecognition=window.webkitSpeechRecognition=function(){window.__rec=this;this.start=()=>{setTimeout(()=>this.onstart&&this.onstart(),0)};this.abort=this.stop=()=>{};};
  window.__say=(t,c=0.9)=>{const r=window.__rec;const res=[{transcript:t,confidence:c}];res.isFinal=true;r.onresult({resultIndex:0,results:[res]});};
  window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){window.__msg=f}},sendMessage:async()=>({state:'no-api'})}};`;

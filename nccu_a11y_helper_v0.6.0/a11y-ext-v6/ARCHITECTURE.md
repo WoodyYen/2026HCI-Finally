@@ -1,4 +1,4 @@
-# 無障礙助手（NCCU A11y Helper）v0.8.0：功能、技術與程式架構說明
+# 無障礙助手（NCCU A11y Helper）v0.9.0：功能、技術與程式架構說明
 
 > 安裝與快速上手請看 [README.txt](README.txt)，逐步設定與測試步驟請看 [GUIDE.txt](GUIDE.txt)。本文件說明每個功能做了什麼、用了哪些技術，以及程式碼如何組織。
 
@@ -39,6 +39,7 @@
 | 三、還原網站 | 還原全部；或只撤除報讀修復 | v0.6 | `content.js` |
 | 四、語音操作與朗讀 | 語音指令、聽寫、高風險確認、朗讀選取文字、驗證紀錄 | v0.7 | `voice.js`、`pinyin-data.js` |
 | 五、報讀對照 | 原生網頁和插件修復後即時切換、對照報告、任務成本 | v0.8 | `compare.js` |
+| 六、引導層 | 位置、操作方式、按下並回報結果、明顯的框（二、四、五共用） | v0.9 | `guide.js` |
 
 ### 快捷鍵
 
@@ -132,6 +133,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 - 快速跳轉鍵仿照 NVDA：H（標題）、D（地標）、K（連結）、B（按鈕）、F（表單欄位）、G（圖片）、M（主要內容）、S（跳過區塊）。
 - 「修復前後對照」：比較兩個版本的朗讀稿，列出逐項差異。
 - `buildItems()` 由模擬器、頁面檢查、報讀對照三個功能共用，三者對「會唸什麼」的判斷因此一致。
+- v0.9 起接上引導層：逐項移動時加唸操作方式、W 說明位置、Enter 真的按下並唸出結果、Shift+Enter 把焦點交給網頁（見 3.7）。
 
 ### 3.5 語音操作與朗讀（`voice.js`，v0.7）
 
@@ -142,7 +144,11 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 - **誤聽修正**：
   - 把聽到的字轉成無聲調拼音（`pinyin-data.js`，離線），和指令清單的拼音比對。
   - 容許 zh/z、n/l、in/ing 等常見混淆，例如「電機」會更正為「點擊」。
-- **回音過濾**：麥克風聽到的若是自己正在朗讀的內容，會略過不執行。
+- **回音過濾**：麥克風聽到的若是自己正在朗讀的內容，會略過不執行。v0.9 起區分兩種情況：
+  - 朗讀文章時，聽到的內容只要出現在正在唸的句子裡就略過。
+  - 短的語音回饋時，只有 4 個字以上的片段才算回音，所以使用者照著提示說的「聽寫」「點 1」會照常執行。
+  - 高風險確認另有一套判斷：確認提示還在唸時聽到「確定」，一律不執行；等待確認時也不唸其他回饋，避免蓋掉確認提示。
+- **v0.9 給視障者的改善**：語音回饋改為預設開啟；新增「這是哪裡」「怎麼操作」「列出按鈕／連結／欄位」；點擊後唸出結果（見 3.7）。
 - **驗證紀錄**：
   - 辨識率測試：指令正確率，以及用編輯距離計算的字元錯誤率（CER）。
   - 誤觸發次數、每個任務的指令數。
@@ -181,6 +187,47 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 - 到主要內容：原生要按 10 次 Tab；插件版按 1 次 Tab 再按 Enter。
 - 共 20 處唸法不同。
 
+### 3.7 引導層：位置、操作方式、按下並回報結果（`guide.js`，v0.9）
+
+**為什麼需要**：原本三個功能都只說「按鈕，搜尋」。對視障者而言，這只回答了「這是什麼」，沒有回答：
+
+1. **它在哪裡？** 不知道位置，就無法向別人求助，也無法建立網頁的心智地圖。
+2. **要怎麼操作？** 按 Enter 還是空白鍵？展開後要怎麼進入子選單？會不會開新視窗或下載檔案？
+3. **按了之後發生什麼？** 看不到畫面時，按下去沒有聲音回饋，就無法確定有沒有成功。
+
+此外，原本標示目前項目的框只是細外框，協助者或低視力者不容易看到。
+
+引導層提供四個函式，三個功能共用：
+
+| 函式 | 回答的問題 | 輸出範例 |
+|---|---|---|
+| `whereText(el, detail)` | 在哪裡 | 「在導覽區『主選單』，清單第 1 項，共 3 項，在畫面左上方」、「在主要內容，『最新消息』標題底下，這一區第 1 個按鈕，共 4 個」、「在目前畫面下方（需要往下捲）」 |
+| `howText(el)` | 怎麼操作 | 「按 Enter 或空白鍵展開子選單，展開後按 Tab 進入」、「按 Enter 會開啟或下載 PDF 檔案」、「按 Enter 開啟連結，會在新分頁開啟」、「可以輸入文字，輸入後按 Enter 送出」 |
+| `activate(el)` | 按了之後發生什麼 | 「已展開，子選單有 2 個項目，按 Tab 進入第一項」、「出現對話框『使用說明』，焦點已在對話框內」、「網頁通知：已儲存設定」、「已跳到本頁的『開放時間』」、「已按下，頁面沒有明顯變化」 |
+| `spotlight(el, text, opts)` | 給協助者看的位置 | 黃黑雙色粗框、周圍變暗、閃動，框旁大字顯示正在唸的內容與操作方式 |
+
+**`activate()` 怎麼判斷結果**：按下前先記錄快照（網址、`aria-expanded`、`aria-pressed`、勾選狀態、目前開著的對話框、網頁 live region 的文字、頁面文字長度），按下約 0.5 秒後再比對一次，依序判斷：
+
+1. 網址變了：是同頁錨點就說跳到哪個標題，否則說「正在開啟新頁面」。只有連結或表單送出才算它造成的，避免把別的動作誤報成它的結果。
+2. 元素消失了。
+3. 展開／收合（並數子選單有幾個項目）、按下狀態、勾選狀態改變。
+4. 出現新的對話框，以及焦點有沒有移進去。
+5. 焦點移到別的元素。
+6. 網頁的 `role=status`／`aria-live` 通知文字改變。
+7. 以上都沒有，但頁面文字有變：「頁面內容已更新」；完全沒變：誠實地說「已按下，頁面沒有明顯變化」。
+
+文字欄不點擊，只移入焦點（「可以開始輸入」）；下拉選單則開啟選項清單。
+
+**三個功能如何使用引導層**：
+
+| 功能 | 整合方式 |
+|---|---|
+| 報讀模擬器 | 逐項移動時加唸 `howText`（連續朗讀時不加）；「提示」可選簡潔／標準／詳細，存在 `state.srDetail`；W 唸 `whereText`；Enter 呼叫 `activate` 並唸出結果，焦點留在控制列；Shift+Enter 呼叫 `focusEl` 交給網頁；目前項目用 `spotlight` |
+| 語音操作 | 語音回饋預設開啟；點擊後唸出 `activate` 的結果；「下一個」「移到…」唸出位置與操作方式；新增「這是哪裡」「怎麼操作」「列出按鈕／連結／欄位」「繼續」 |
+| 報讀對照 | 切換時加唸一句 `whereText`；「前往」呼叫 `focusEl`＋`spotlight`，並播報位置與操作方式 |
+
+**明顯的框的設計**：框和說明文字是 shadow root 裡的 `position:fixed` 元素，用 `getBoundingClientRect()` 定位，捲動或縮放視窗時重新定位。這樣網站的 `overflow:hidden` 或 CSS 都蓋不掉它。框加了 `aria-hidden="true"`，不會被螢幕閱讀器再唸一次。使用者開啟「停止動畫」或系統設定減少動態效果時，框不閃動。
+
 ---
 
 ## 4. 使用技術
@@ -188,13 +235,13 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 | 技術 | 用途 |
 |---|---|
 | Chrome Extension Manifest V3 | content scripts、背景 service worker、彈出視窗、`commands`、`contextMenus`、`offscreen` |
-| Content Scripts（`document_idle`） | 8 個腳本依序注入每個網頁，共用同一個 isolated world |
+| Content Scripts（`document_idle`） | 11 個腳本依序注入每個網頁，共用同一個 isolated world |
 | Shadow DOM（open） | 工具列、模擬器、語音面板、對照對話框都放在 `#a11y-helper-host` 的 shadow root 內，網站的 CSS 影響不到；報讀器仍可讀取 |
 | WAI-ARIA | `role`、`aria-label`、`aria-expanded`、`aria-level`、`aria-roledescription`、`aria-live`、`aria-modal` 等，修復網頁也標示自己的介面 |
 | WCAG 2.1 | 設計依據，例如 1.4.10 流動排版、1.4.12 文字間距、2.4.1 跳過區塊、4.1.2 名稱、角色、值 |
 | MutationObserver | 動態載入的內容出現時（800ms 防抖），重新套用修復與視覺設定 |
 | `chrome.storage.local` | 依網域記住設定、AI 推測快取、語音與對照的偏好設定 |
-| Web Speech API：`speechSynthesis` | 報讀模擬器、朗讀選取文字、對照的內建語音 |
+| Web Speech API：`speechSynthesis` | 報讀模擬器、朗讀選取文字、語音回饋、對照的內建語音 |
 | Web Speech API：`SpeechRecognition` | 語音指令與聽寫（可選 `processLocally` 本機辨識） |
 | Chrome Prompt API（Gemini Nano） | 本機 AI 推測圖示名稱，用 `responseConstraint` 限定輸出，支援多模態圖片輸入 |
 | `chrome.tabs.captureVisibleTab` | 為多模態 AI 擷取畫面，再裁切出按鈕 |
@@ -218,11 +265,12 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 | `namer.js` | 163 | 規則命名器：圖示按鈕和連結的名稱推測與信心分級 |
 | `ai-core.js` | 142 | Prompt API 封裝：可用性檢查、下載、建立 prompt、JSON Schema、信心校正、英文轉中文 |
 | `ai-pass.js` | 273 | AI 命名層：收集線索、截圖裁切、選擇呼叫路徑、快取、套用名稱 |
-| `reader.js` | 430 | 報讀模擬器與 `buildItems()`／`lineOf()`／`textOf()` |
+| `reader.js` | 490 | 報讀模擬器與 `buildItems()`／`lineOf()`／`textOf()`／`roleOf()` |
+| `guide.js` | 290 | v0.9 引導層：位置、操作方式、按下並回報結果、明顯的框 |
 | `compare.js` | 400 | v0.8 報讀對照：即時切換、對照報告、對話框、播報 |
-| `content.js` | 1660 | 主引擎：狀態、變更日誌、視覺 CSS、報讀修復規則、頁面檢查、工具列、觀察動態內容、訊息處理 |
+| `content.js` | 1670 | 主引擎：狀態、變更日誌、視覺 CSS、報讀修復規則、頁面檢查、工具列、觀察動態內容、訊息處理 |
 | `pinyin-data.js` | 3 | 離線拼音表（語音誤聽修正用） |
-| `voice.js` | 1050 | v0.7 語音操作與朗讀 |
+| `voice.js` | 1120 | v0.7 語音操作與朗讀（v0.9 接上引導層） |
 | `ai-offscreen.html`／`.js` | 20 | 離屏頁：在視窗環境下執行 Prompt API |
 | `tests/` | — | Playwright 測試與離線模擬頁 |
 
@@ -231,10 +279,10 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 `manifest.json` 依下列順序注入內容腳本：
 
 ```
-profiles.js → namer.js → ai-core.js → ai-pass.js → reader.js → compare.js → content.js → pinyin-data.js → voice.js
+profiles.js → namer.js → ai-core.js → ai-pass.js → reader.js → guide.js → compare.js → content.js → pinyin-data.js → voice.js
 ```
 
-前面的檔案只**定義工廠函式**，掛在 `window.__A11Y_*` 上，本身不做事。`content.js` 載入後建立共用工具物件 `H`，再把 `H` 傳給各工廠函式建立模組。`voice.js` 最後載入，透過 `content.js` 公開的 `window.__A11Y_CORE` 操作。
+前面的檔案只**定義工廠函式**，掛在 `window.__A11Y_*` 上，本身不做事。`content.js` 載入後建立共用工具物件 `H`，再把 `H` 傳給各工廠函式建立模組，建立順序是 reader → guide → compare。guide 建好後掛在 `H.guide`，reader 在執行時才透過 `H.guide` 使用它，因此兩者不會互相依賴建立順序。`voice.js` 最後載入，透過 `content.js` 公開的 `window.__A11Y_CORE`（含 `CORE.guide`）操作。
 
 ```mermaid
 flowchart TD
@@ -244,7 +292,11 @@ flowchart TD
     AC[ai-core.js<br/>A11Y_AI] --> AP
     AP[ai-pass.js<br/>__A11Y_AIPASS（H）] --> C
     R[reader.js<br/>__A11Y_READER（H）] --> C
+    G[guide.js<br/>__A11Y_GUIDE（H, reader）] --> C
     CP[compare.js<br/>__A11Y_COMPARE（H, reader）] --> C
+    G -.->|H.guide／CORE.guide| R
+    G -.-> CP
+    G -.-> V
     C[content.js<br/>狀態、變更日誌、規則、工具列<br/>建立 H] -->|__A11Y_CORE| V[voice.js]
     PY[pinyin-data.js] --> V
   end
@@ -262,6 +314,7 @@ flowchart TD
 - 狀態：`getState`、`setState`、`root`（shadow root）
 - 修復相關：`applyInferred`、`getUnresolved`、`markResolved`、`isIgnored`、`withoutFixes`
 - v0.8 新增：`getView`、`isOverridden`、`setView`、`withView`、`onViewChange`
+- v0.9 新增：`guide`（引導層物件）
 
 ### 5.3 核心機制一：變更日誌（可完整還原）
 
@@ -361,7 +414,7 @@ sequenceDiagram
 
 ## 6. 測試
 
-在 `tests/` 資料夾執行。若沒有 Playwright 內建的 Chromium，`voicetest.js` 和 `comparetest.js` 可以加 `PW_CHANNEL=chrome` 改用系統的 Chrome。
+在 `tests/` 資料夾執行。若沒有 Playwright 內建的 Chromium，`voicetest.js`、`comparetest.js`、`guidetest.js` 可以加 `PW_CHANNEL=chrome` 改用系統的 Chrome。
 
 | 測試 | 內容 |
 |---|---|
@@ -371,6 +424,7 @@ sequenceDiagram
 | `aitest.js` | AI 推測管線（模擬模型） |
 | `voicetest.js` | 語音指令、聽寫、高風險確認、朗讀控制、誤觸發與任務指令數（85 項） |
 | `comparetest.js` | 報讀對照：切換與播報內容、焦點保留、DOM 完整還原、對話框語意與鍵盤操作、改設定即結束對照、內建語音 |
+| `guidetest.js` | 引導層（34 項）：位置、操作方式、按下後的各種結果、明顯的框，以及模擬器 W／Enter／Shift+Enter、語音「這是哪裡」「列出按鈕」、對照「前往」 |
 
 `cs.html`、`dhl.html`、`mis.html` 是依政大網站的問題模式建置的離線模擬頁，不是真實網站的 DOM。
 
@@ -386,6 +440,7 @@ sequenceDiagram
   2. 一律用 `jset`／`jlisten`／`jadd` 修改網頁，才能被還原與統計。
   3. 加入 `RULES` 陣列。
 - **新增語音指令**：在 `voice.js` 的 `CMDS` 加一筆 `{ id, re, run }`，並把標準說法加入 `PY_PHRASES`，才能用拼音修正誤聽。
+- **新增操作說明或結果判斷**：在 `guide.js` 的 `howText()` 加一種角色的說明，或在 `outcome()` 加一種變化的判斷；三個功能會一起受惠。
 - **新增對照指標**：在 `compare.js` 的 `metrics()` 計算，再加到 `summaryLines()` 或 `costLines()`。兩個版本會自動透過 `withView` 各算一次。
 
 ---
@@ -397,4 +452,5 @@ sequenceDiagram
 - `profiles.js` 的規則是依頁面文字推測的，尚未用真實 DOM 逐一驗證。
 - 語音指令只能在桌面版 Chrome／Edge 使用，不會進入 iframe。
 - 報讀對照只比較報讀修復；視覺設定（字級、高對比）不受切換影響。
+- 引導層「按下後的結果」是比較按下前後約 0.5 秒的頁面變化推測的；網站更新較慢時，可能報成「沒有明顯變化」。
 - 尚未實作：離線標註資料集與持續蒐集管線、暫停網站輪播自動播放、語音的網格覆蓋。
