@@ -25,7 +25,8 @@
     ai: false,          // AI 推測圖示按鈕名稱（Gemini Nano，本機）
     aiLevel: 3,         // AI 線索：1 = 結構；2 = 結構 + 文字；3 = 結構 + 文字 + 截圖；4 = 僅截圖
     rate: 1,            // 報讀模擬器語速（0.5–3 倍）
-    srDetail: 1         // v0.9 逐項移動時的提示：0 簡潔／1 加操作方式／2 再加位置
+    srDetail: 1,        // v0.9 逐項移動時的提示：0 簡潔／1 加操作方式／2 再加位置
+    capSize: 17         // v0.9 字幕與框旁文字字級（px，13–32）
   };
   const PRESETS = {
     screenreader: { ...DEFAULTS, underline: true, focus: true, fixes: true },
@@ -1447,7 +1448,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     say(msg); renderDetails();
   }
   function usePreset(name) {
-    state = { ...PRESETS[name], rate: state.rate, srDetail: state.srDetail, ai: name === "reset" ? false : state.ai, aiLevel: state.aiLevel };
+    state = { ...PRESETS[name], rate: state.rate, srDetail: state.srDetail, capSize: state.capSize, ai: name === "reset" ? false : state.ai, aiLevel: state.aiLevel };
     if (name === "reset") clearFlags();
     commit(L(`已套用：${PRESET_LABEL[name]}`, `Applied: ${PRESET_LABEL[name]}`));
     if (state.fixes) say(L(`已套用「${PRESET_LABEL[name]}」。報讀修復 ${summary().reduce((a, [, n]) => a + n, 0)} 處。`, "Applied."));

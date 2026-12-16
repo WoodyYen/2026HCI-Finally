@@ -102,6 +102,24 @@ const ok = (cond, name, info = '') => { console.log(`${cond ? '✔' : '✖'} ${n
   ok(await p.evaluate(() => document.activeElement.id === 'menu') && await sh((r) => r.querySelector('.simbar').hidden), 'Shift+Enter：焦點交給網頁、模擬器關閉');
   ok(/鍵盤焦點已移到按鈕「服務項目」/.test(await lastUtt()), '交接時說明焦點位置', await lastUtt());
 
+  console.log('\n════ 5b. 用滑鼠點控制列按鈕後，照提示按 Enter 應按下網頁項目（不是再觸發剛點的按鈕）');
+  await p.evaluate(() => { document.getElementById('menu').setAttribute('aria-expanded', 'false'); document.getElementById('menu').parentElement.classList.remove('open'); window.__A11Y_CORE.simToggle(); });
+  await p.waitForTimeout(100);
+  await p.keyboard.press('b'); await p.keyboard.press('b'); await p.waitForTimeout(60);   // 服務項目
+  await p.locator('.simbar button[aria-label="這是哪裡（W）"]').click();          // 用滑鼠點「📍 位置」
+  await p.waitForTimeout(100);
+  const before5b = await sh((r) => r.querySelector('.simbar .count').textContent);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+  const after5b = await sh((r) => r.querySelector('.simbar .count').textContent);
+  ok(before5b.split('/')[0] === after5b.split('/')[0], '按 Enter 沒有跳到別的項目（展開後總數會變，只比較目前第幾項）', `${before5b} → ${after5b}`);
+  ok(await p.evaluate(() => document.getElementById('menu').getAttribute('aria-expanded') === 'true'), '按 Enter 按下了網頁上的「服務項目」', await lastUtt());
+  // 用 Tab 移到按鈕的鍵盤使用者：Enter 仍啟動該按鈕（標準行為）
+  await sh((r) => r.querySelector('.simbar button[aria-label="下一項（→）"]').focus());
+  await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  ok(await sh((r) => r.querySelector('.simbar .count').textContent) !== after5b, '鍵盤焦點在按鈕上時，Enter 啟動該按鈕');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { if (window.__A11Y_CORE.simActive()) window.__A11Y_CORE.simToggle(); });
+
   console.log('\n════ 6. 語音：這是哪裡、列出按鈕、點編號');
   await p.evaluate(() => window.__msg({ type: 'toggle-voice' }, {}, () => {}));
   await p.waitForTimeout(100);

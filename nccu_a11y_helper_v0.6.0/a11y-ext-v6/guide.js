@@ -227,15 +227,23 @@ window.__A11Y_GUIDE = (H, reader) => {
 
   /* ═════════════════ 4. 明顯的框（spotlight） ═════════════════ */
   const CSS = `
-.g-spot{position:fixed;z-index:2147483645;pointer-events:none;border:5px solid #ffbf00;outline:3px solid #000;outline-offset:0;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.30);transition:left .12s,top .12s,width .12s,height .12s}
+.g-spot{position:fixed;z-index:2147483645;pointer-events:none;border:5px solid #ffbf00;outline:3px solid #000;outline-offset:0;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.22);transition:left .12s,top .12s,width .12s,height .12s}
 .g-spot.pulse{animation:gPulse .45s ease-in-out 4 alternate}
 @keyframes gPulse{from{border-color:#ffbf00;outline-color:#000}to{border-color:#ff1f5a;outline-color:#fff}}
-.g-cap{position:fixed;z-index:2147483646;pointer-events:none;max-width:min(560px,92vw);background:#000;color:#ffde59;border:3px solid #ffbf00;border-radius:10px;padding:8px 12px;font:700 20px/1.45 system-ui,"Noto Sans TC",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.6)}
-.g-cap small{display:block;font-weight:400;font-size:16px;color:#fff;margin-top:2px}
+.g-cap{position:fixed;z-index:2147483646;pointer-events:none;max-width:min(420px,90vw);background:rgba(0,0,0,.9);color:#ffde59;border:2px solid #ffbf00;border-radius:8px;padding:5px 10px;font:700 16px/1.4 system-ui,"Noto Sans TC",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.g-cap small{display:block;font-weight:400;font-size:.8em;color:#fff;margin-top:1px}
 .g-spot[hidden],.g-cap[hidden]{display:none}
 @media (prefers-reduced-motion: reduce){.g-spot{transition:none}.g-spot.pulse{animation:none}}
 `;
   let spotUI = null, spotEl = null, spotTimer = null, raf = 0;
+  // 框旁文字字級（px），與報讀模擬器字幕共用設定；13–32，預設 17
+  const capSize = () => Math.max(13, Math.min(32, Number(H.getState().capSize) || 17));
+  function restyle() {
+    if (!spotUI) return;
+    spotUI.cap.style.fontSize = capSize() + "px";
+    spotUI.cap.style.maxWidth = `min(${Math.round(capSize() * 26)}px, 92vw)`;
+    place();
+  }
   function mountSpot() {
     if (spotUI || !H.root) return !!spotUI;
     const style = document.createElement("style"); style.textContent = CSS;
@@ -243,6 +251,7 @@ window.__A11Y_GUIDE = (H, reader) => {
     const cap = document.createElement("div"); cap.className = "g-cap"; cap.hidden = true; cap.setAttribute("aria-hidden", "true");
     H.root.append(style, box, cap);
     spotUI = { box, cap };
+    restyle();
     const follow = () => { if (spotEl && !raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
     addEventListener("scroll", follow, true); addEventListener("resize", follow);
     return true;
@@ -274,6 +283,7 @@ window.__A11Y_GUIDE = (H, reader) => {
     cap.replaceChildren();
     if (text) { cap.append(text); if (opts.sub) { const s = document.createElement("small"); s.textContent = opts.sub; cap.append(s); } }
     cap.hidden = !text;
+    restyle();
     box.classList.remove("pulse");
     if (!H.getState().noMotion) { void box.offsetWidth; box.classList.add("pulse"); }
     place();
@@ -284,5 +294,5 @@ window.__A11Y_GUIDE = (H, reader) => {
     if (spotUI) { spotUI.box.hidden = true; spotUI.cap.hidden = true; }
   }
 
-  return { whereText, howText, activate, focusEl, spotlight, clearSpot, brief, nameOf, kindZh, screenPos, _outcome: outcome };
+  return { whereText, howText, activate, focusEl, spotlight, clearSpot, restyle, capSize, brief, nameOf, kindZh, screenPos, _outcome: outcome };
 };

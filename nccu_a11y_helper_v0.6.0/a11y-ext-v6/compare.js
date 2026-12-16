@@ -216,7 +216,9 @@ window.__A11Y_COMPARE = (H, reader) => {
 .cmp-dlg button.primary{background:#003a8c;color:#fff;border-color:#003a8c}
 .cmp-dlg button.go{min-height:36px;padding:2px 10px;font-size:16px;margin-left:6px}
 .cmp-dlg :focus-visible{outline:4px solid #ffbf00;box-shadow:0 0 0 7px #000}
-.cmp-dlg .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.cmp-dlg .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;justify-content:flex-start}
+.cmp-dlg select{max-width:none}
+.cmp-dlg button{text-align:center}
 .cmp-dlg label{display:flex;align-items:center;gap:8px}
 .cmp-dlg input[type=checkbox]{width:22px;height:22px}
 .cmp-dlg .now{font-weight:700}.cmp-dlg .b{color:#8a1c00}.cmp-dlg .a{color:#00552e}
