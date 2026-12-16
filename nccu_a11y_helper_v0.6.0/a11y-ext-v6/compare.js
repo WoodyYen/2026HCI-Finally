@@ -209,13 +209,13 @@ window.__A11Y_COMPARE = (H, reader) => {
 .cmp-badge.native{background:#8a1c00;color:#fff}.cmp-badge.plugin{background:#00552e;color:#fff}
 .cmp-badge[hidden],.cmp-dlg[hidden],.cmp-backdrop[hidden]{display:none}
 .cmp-backdrop{position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.55)}
-.cmp-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#fff;color:#111;border:4px solid #111;border-radius:14px;padding:18px 22px;font:18px/1.6 system-ui,"Noto Sans TC",sans-serif}
-.cmp-dlg h2{margin:0 0 6px;font-size:24px}.cmp-dlg h3{margin:18px 0 6px;font-size:20px;border-top:2px solid #ccc;padding-top:10px}.cmp-dlg h4{margin:12px 0 4px;font-size:18px}
+.cmp-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#111;border:2px solid #1c2430;border-radius:16px;padding:18px 22px;font:18px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.cmp-dlg h2{margin:0 0 6px;font-size:24px;font-weight:800}.cmp-dlg h3{margin:20px 0 6px;font-size:20px;font-weight:800;border-top:1px solid #d5dbe6;padding-top:12px;display:flex;align-items:center;gap:8px}.cmp-dlg h3::before{content:"";width:5px;height:20px;border-radius:3px;background:#003a8c}.cmp-dlg h4{margin:12px 0 4px;font-size:18px}
 .cmp-dlg ul{margin:4px 0;padding-left:1.4em}.cmp-dlg li{margin:4px 0}
-.cmp-dlg button,.cmp-dlg select{font:inherit;min-height:44px;padding:6px 14px;border:2px solid #111;border-radius:8px;background:#fff;color:#111;cursor:pointer}
+.cmp-dlg button,.cmp-dlg select{font:inherit;font-size:16px;min-height:44px;padding:6px 14px;border:2px solid #3a4250;border-radius:10px;background:#fff;color:#111;cursor:pointer}.cmp-dlg button:hover{background:#eef3ff}
 .cmp-dlg button.primary{background:#003a8c;color:#fff;border-color:#003a8c}
 .cmp-dlg button.go{min-height:36px;padding:2px 10px;font-size:16px;margin-left:6px}
-.cmp-dlg :focus-visible{outline:4px solid #ffbf00;box-shadow:0 0 0 7px #000}
+.cmp-dlg :focus-visible{outline:3px solid #ffbf00;outline-offset:2px;box-shadow:0 0 0 6px #111}
 .cmp-dlg .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;justify-content:flex-start}
 .cmp-dlg select{max-width:none}
 .cmp-dlg button{text-align:center}

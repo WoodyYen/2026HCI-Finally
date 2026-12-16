@@ -1,4 +1,4 @@
-# 無障礙助手（NCCU A11y Helper）v0.9.1：功能、技術與程式架構說明
+# 無障礙助手（NCCU A11y Helper）v0.10.0：功能、技術與程式架構說明
 
 > 安裝與快速上手請看 [README.txt](README.txt)，逐步設定與測試步驟請看 [GUIDE.txt](GUIDE.txt)。本文件說明每個功能做了什麼、用了哪些技術，以及程式碼如何組織。
 
@@ -232,6 +232,25 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 
 ---
 
+### 3.8 介面設計（v0.10）
+
+四個介面（工具列、彈出視窗、語音面板、報讀對照）與報讀模擬器共用同一套規格：
+
+| 項目 | 規格 | 原因 |
+|---|---|---|
+| 字級 | 基本 16px、說明 13.5–14px、區塊標題 17px | 低視力者可讀；說明文字仍有層次 |
+| 可點擊目標 | 至少 44×44px | WCAG 2.5.5／手部操作不便者 |
+| 色彩 | 主色 #003a8c、次要文字 #4a4f57（對白底約 8:1）、危險 #b00020 | 高對比、狀態可辨識 |
+| 焦點框 | 3px 黃色外框＋6px 黑色外圈 | 在任何底色上都看得到 |
+| 狀態 | 模式卡片用 `aria-pressed`，同時顯示「使用中」標籤 | 視覺與報讀器得到同樣的資訊 |
+| 結構 | 每區用標題（h2／h3）分段；不常用的設定放進 `<details>` | 報讀器可用 H 鍵跳區；第一層只留常用功能 |
+| 圖示 | `icons/ui/*.png`，`alt=""`＋`aria-hidden`；深色底上的圖示墊白色底 | 不重複唸出；黑色線條在深色底上仍清楚 |
+| 快捷鍵標籤 | 畫面上 Mac 顯示 `⌥⇧R`，另附只給報讀器的「快捷鍵 Option+Shift+R」 | 畫面精簡，報讀器唸得正確 |
+
+圖示由 `content.js` 的 `ICON()`／`iconEl()` 產生（透過 `chrome.runtime.getURL` 取得圖檔網址，也提供給 `reader.js`／`voice.js` 使用）；測試環境沒有這個 API 時只顯示文字。工具列、模擬器、報讀對照共用同一個 shadow root，所以模擬器與對照對話框會覆寫工具列的通用 `.row`／`select`／`label` 樣式；語音面板的圖層低於對話框，報讀對照開啟時永遠在最上面。
+
+---
+
 ## 4. 使用技術
 
 | 技術 | 用途 |
@@ -260,7 +279,8 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 
 | 檔案 | 行數（約） | 職責 |
 |---|---|---|
-| `manifest.json` | — | 權限（storage、activeTab、offscreen、contextMenus）、快捷鍵、content scripts 載入順序 |
+| `manifest.json` | — | 權限（storage、activeTab、offscreen、contextMenus）、快捷鍵、content scripts 載入順序、擴充功能圖示、`web_accessible_resources`（開放 `icons/ui/*.png` 給網頁內的介面讀取） |
+| `icons/` | — | `icon.svg`（擴充功能圖示）與 `icon16/32/48/128.png`（Chrome 工具列用，Chrome 不接受 SVG）；`ui/*.png` 為 25 個介面圖示，由 `ui/_sprite.png` 切出 |
 | `background.js` | 70 | 轉發快捷鍵與右鍵選單到分頁、截圖、建立離屏頁轉發 AI 請求 |
 | `popup.html`／`popup.js` | 120 | 彈出視窗：一鍵模式、開啟各功能、AI 模型下載與診斷 |
 | `profiles.js` | 46 | 各網站設定檔（網域比對、網站名稱、主要內容選擇器、補名稱規則） |

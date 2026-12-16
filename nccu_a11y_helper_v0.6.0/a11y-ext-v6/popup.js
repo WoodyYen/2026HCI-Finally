@@ -1,8 +1,24 @@
 const statusEl = document.getElementById("status");
 // Mac 的 Alt 鍵叫 Option：按鈕上的快捷鍵說明改成 Mac 的名稱（按鍵本身相同，不需另外設定）
 if (/mac/i.test(navigator.userAgentData?.platform || navigator.platform || "")) {
-  document.querySelectorAll("button").forEach((b) => { b.textContent = b.textContent.replace(/Alt\+Shift\+/g, "Option+Shift+"); });
+  // 畫面上用 ⌥⇧ 符號（短），報讀器聽到完整的「快捷鍵 Option+Shift+…」
+  document.querySelectorAll("kbd").forEach((k) => {
+    const key = k.textContent.replace(/^Alt\+Shift\+/, "");
+    k.textContent = "⌥⇧" + key; k.setAttribute("aria-hidden", "true");
+    const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = `，快捷鍵 Option+Shift+${key}`;
+    k.after(sr);
+  });
 }
+// 輔助模式卡片：標示目前「使用中」的模式（aria-pressed 同時讓報讀器唸出「已按下」）
+const markPreset = (name) => document.querySelectorAll(".mode[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
+(async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) return;
+    const r = await chrome.tabs.sendMessage(tab.id, { type: "get-state" });
+    markPreset(r?.preset || null);
+  } catch (e) { /* 此頁不支援（例如 chrome:// 頁面） */ }
+})();
 const aiEl = document.getElementById("aiStatus");
 const prog = document.getElementById("prog");
 
@@ -17,7 +33,10 @@ async function send(msg) {
     statusEl.textContent = "此頁面不支援，或請先重新整理頁面。";
   }
 }
-document.querySelectorAll("button[data-preset]").forEach((b) => b.addEventListener("click", () => send({ type: "preset", name: b.dataset.preset })));
+document.querySelectorAll("button[data-preset]").forEach((b) => b.addEventListener("click", () => {
+  send({ type: "preset", name: b.dataset.preset });
+  markPreset(b.dataset.preset === "reset" ? null : b.dataset.preset);
+}));
 document.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => send({ type: b.dataset.act })));
 // v0.7 新增：朗讀控制（暫停／繼續／停止）
 document.querySelectorAll("button[data-tts]").forEach((b) => b.addEventListener("click", () => send({ type: "voice-tts", action: b.dataset.tts })));

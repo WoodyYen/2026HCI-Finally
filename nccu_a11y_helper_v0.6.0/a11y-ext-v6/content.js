@@ -1220,48 +1220,120 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after{
 
   /* ═════════════════════════ 8. 工具列（Shadow DOM） ═════════════════════════ */
   let host, root, flagged = [];
+  // 介面圖示（icons/ui/*.png，手繪風格）：一律對報讀器隱藏，按鈕名稱由文字或 aria-label 提供。
+  // 測試環境沒有 chrome.runtime.getURL 時不顯示圖示，只留文字。
+  const iconURL = (name) => { try { return chrome.runtime.getURL(`icons/ui/${name}.png`); } catch (e) { return ""; } };
+  const ICON = (name, size = 22, cls = "") => { const u = iconURL(name); return u ? `<img class="ico ${cls}" src="${u}" alt="" aria-hidden="true" width="${size}" height="${size}">` : ""; };
+  const iconEl = (name, size = 22, cls = "") => {
+    const u = iconURL(name); if (!u) return null;
+    const i = document.createElement("img"); i.className = "ico " + cls; i.src = u; i.alt = ""; i.setAttribute("aria-hidden", "true"); i.width = size; i.height = size;
+    return i;
+  };
+  // 擴充功能圖示（icons/icon.svg 的內嵌版本）
+  const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><defs><filter id="a11yRough" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs><g filter="url(#a11yRough)" transform="translate(-3,8)"><path fill="#D2704E" fill-rule="evenodd" d="M18,26 C40,23 70,24 96,25 C99,46 98,72 99,98 C70,101 42,100 17,99 C16,74 17,50 18,26 Z M28,33 C46,32 70,32 88,33 L88,39 C70,40 46,40 28,39 Z"/><g fill="none" stroke="#1F1E1C" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="5" d="M16,72 C30,52 70,48 88,68"/><path stroke-width="5" d="M87,72 C72,89 38,91 22,76"/><path stroke-width="2" opacity="0.75" d="M30,82 C44,91 66,91 80,81"/><path stroke-width="5" d="M101,57 C107,63 107,77 101,83"/><path stroke-width="5" d="M110,48 C121,59 121,81 110,92"/><path stroke-width="2" opacity="0.75" d="M115,52 C124,63 124,78 116,88"/><path stroke-width="4" d="M106,20 L110,13 M114,28 L121,26"/></g><circle cx="53" cy="70" r="8" fill="#1F1E1C"/><circle cx="56" cy="67" r="2.4" fill="#F5F1E8"/></g></svg>`;
   const PANEL_CSS = `
 :host{all:initial}
 *{box-sizing:border-box}
-.launcher{position:fixed;left:16px;bottom:16px;z-index:2147483647;width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:#003a8c;color:#fff;font:700 15px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.45)}
+/* 設計規格：基本字級 16px、行高 1.5；可點擊目標至少 44px；主色 #003a8c；焦點框黃＋黑雙層；次要文字 #4a4f57（對白底 8:1） */
+.launcher{position:fixed;left:16px;bottom:16px;z-index:2147483647;width:60px;height:60px;min-height:60px;border-radius:50%;border:3px solid #1f1e1c;background:#f5f1e8;cursor:pointer;box-shadow:0 0 0 3px #fff,0 4px 14px rgba(0,0,0,.45);padding:0;display:grid;place-items:center}
+.launcher svg{display:block;width:44px;height:44px}
 .launcher[hidden]{display:none}
-.panel{position:fixed;left:16px;bottom:84px;z-index:2147483647;width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#111;border:3px solid #111;border-radius:14px;padding:16px;font:16px/1.5 system-ui,"Noto Sans TC",sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.4)}
-.panel[hidden]{display:none}
-.toast{position:fixed;left:84px;bottom:24px;z-index:2147483647;max-width:min(340px,calc(100vw - 100px));padding:12px 16px;background:#111;color:#fff;border:2px solid #fff;border-radius:10px;font:16px/1.4 system-ui,"Noto Sans TC",sans-serif}
+.launcher:hover{background:#fff}
+.launcher[aria-expanded=true]{background:#ffe9b3}
+.ph h2{display:flex;align-items:center;gap:8px}
+.ph .logo{flex:none;width:34px;height:34px;border-radius:9px;background:#f5f1e8;display:grid;place-items:center}
+.ph .logo svg{width:28px;height:28px}
+.toast{position:fixed;left:84px;bottom:24px;z-index:2147483647;max-width:min(340px,calc(100vw - 100px));padding:12px 16px;background:#111;color:#fff;border:2px solid #fff;border-radius:12px;font:16px/1.45 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .toast[hidden]{display:none}
-h2{margin:0;font-size:20px} h3{margin:16px 0 6px;font-size:16px;border-top:1px solid #ccc;padding-top:12px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-button{font:inherit;color:#111;background:#fff;border:2px solid #222;border-radius:8px;padding:8px 12px;cursor:pointer;text-align:left}
+.panel{position:fixed;left:16px;bottom:84px;z-index:2147483647;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 110px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#111;border:2px solid #1c2430;border-radius:16px;padding:0;
+  font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.35)}
+.panel[hidden]{display:none}
+.ph{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 14px 12px 16px;background:#003a8c;color:#fff}
+.ph h2{margin:0;font-size:20px;line-height:1.3;font-weight:800}
+.ph .sub{margin:2px 0 0;font-size:14px;line-height:1.4;color:#dbe6ff}
+.iconbtn{flex:none;width:44px;height:44px;min-height:44px;border-radius:10px;border:2px solid #fff;background:#fff;color:#111;font-size:20px;line-height:1;text-align:center;padding:0;display:grid;place-items:center}
+.iconbtn:hover{background:#eef3ff}
+.ico{display:block;flex:none;object-fit:contain}
+.mode .mi .ico{width:30px;height:30px}
+.mode[aria-pressed=true] .mon{display:inline-flex!important;align-items:center;gap:4px}
+.restore button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tool .ti{display:grid;place-items:center}
+.pb{padding:2px 16px 18px}
+.sh{margin:20px 0 4px;font-size:17px;line-height:1.35;color:#0b1a33;display:flex;align-items:center;gap:8px;font-weight:800}
+.sh::before{content:"";flex:none;width:5px;height:18px;border-radius:3px;background:#003a8c}
+.hint{margin:0 0 10px;font-size:14px;color:#4a4f57}
+h2,h3,h4{margin:0}
+button{font:inherit;color:#111;background:#fff;border:2px solid #3a4250;border-radius:10px;padding:8px 12px;cursor:pointer;text-align:left;min-height:44px}
 button:hover{background:#eef3ff}
 button.primary{background:#003a8c;color:#fff;border-color:#003a8c}
-button.small{padding:3px 8px;font-size:14px}
-.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.presets button{min-height:52px}
-label{display:flex;align-items:center;gap:10px;margin:8px 0;min-height:36px}
-input[type=checkbox]{width:22px;height:22px;flex:none}
-select{font:inherit;padding:6px;border:2px solid #222;border-radius:6px;background:#fff;color:#111;max-width:60%}
-.stepper{display:flex;align-items:center;gap:8px}
-.stepper button{width:44px;text-align:center;font-weight:700}
-:focus-visible{outline:4px solid #ffbf00;box-shadow:0 0 0 7px #000}
+button.primary:hover{background:#0b4fb3}
+button.small{min-height:36px;padding:4px 10px;font-size:14px}
+/* 模式卡片：aria-pressed 同時給視覺與報讀器「使用中」狀態 */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-content:start;padding:10px 12px;border-color:#c3cbd8;min-height:80px}
+.mode .mi{grid-row:span 2;font-size:22px;line-height:1.25}
+.mode .mt{font-weight:800;font-size:16px;line-height:1.3;padding-right:4px}
+.mode .md{font-size:13.5px;color:#4a4f57;line-height:1.4}
+.mode .mon{display:none}
+.mode[aria-pressed=true]{border-color:#003a8c;background:#e8f0ff;box-shadow:inset 0 0 0 2px #003a8c}
+.mode[aria-pressed=true] .mon{display:block;grid-column:1/-1;margin-top:4px;justify-self:start;font-size:12.5px;font-weight:800;color:#fff;background:#003a8c;border-radius:999px;padding:1px 10px}
+/* 工具按鈕：圖示＋名稱＋說明＋快捷鍵 */
+.tools{display:grid;gap:8px}
+.tool{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px}
+.tool .ti{flex:none;width:32px;height:32px;font-size:22px;text-align:center}
+.tool .tt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.35}
+.tool .tt b{font-weight:800}
+.tool .tt small{font-size:13.5px;color:#4a4f57}
+.tool.primary .tt small{color:#dbe6ff}
+kbd{flex:none;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid #9aa3b2;border-bottom-width:2px;border-radius:6px;padding:0 6px;color:#222;background:#f4f6fa;white-space:nowrap}
+.tool.primary kbd{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.55)}
+/* 開關列 */
+.switches{display:grid;gap:6px;margin-top:10px}
+label{display:flex;align-items:center;gap:10px;margin:0;min-height:44px}
+.sw{padding:8px 12px;border:1px solid #d5dbe6;border-radius:10px;background:#fafbfe;cursor:pointer}
+.sw:hover{background:#eef3ff}
+.sw>span{display:flex;flex-direction:column;line-height:1.35}
+.sw b{font-weight:700}
+.sw small{font-size:13.5px;color:#4a4f57}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#003a8c;margin:0;cursor:pointer}
+select{font:inherit;padding:6px 8px;border:2px solid #3a4250;border-radius:8px;background:#fff;color:#111;min-height:42px;max-width:100%}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.field>select{flex:0 1 58%}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:44px;text-align:center;font-weight:800;padding:0}
+.stepper output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
+/* 摺疊區 */
+details.sec{margin-top:12px;border:1px solid #d5dbe6;border-radius:12px;background:#fff}
+details.sec>summary{display:flex;flex-direction:column;gap:1px;padding:11px 44px 11px 14px;cursor:pointer;font-weight:800;font-size:16px;line-height:1.35;list-style:none;position:relative;min-height:44px;border-radius:12px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;margin-top:-6px;border-right:2.5px solid #3a4250;border-bottom:2.5px solid #3a4250;transform:rotate(45deg);transition:transform .15s}
+details.sec[open]>summary::after{transform:rotate(225deg);margin-top:-1px}
+details.sec>summary small{font-weight:400;font-size:13.5px;color:#4a4f57}
+details.sec>summary:hover{background:#f4f6fa}
+details.sec[open]>summary{border-bottom:1px solid #e3e7ef;border-radius:12px 12px 0 0}
+.sec-body{padding:10px 14px 14px;display:grid;gap:8px}
+.sec-body .sw{background:#fff}
+details.sec.ai-options{margin-top:6px;border-style:dashed}
+details.sec.ai-options>summary{font-size:15px;font-weight:700}
+/* 還原 */
+.restore{display:flex;gap:8px;flex-wrap:wrap}
+.restore button{flex:1 1 150px;text-align:center}
+.danger{background:#fff5f5;border-color:#b00020;color:#b00020;font-weight:800}
+.danger:hover{background:#ffe8ea}
+:focus-visible{outline:3px solid #ffbf00;outline-offset:2px;box-shadow:0 0 0 6px #111}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.row.start{justify-content:flex-start}
 ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
-.note{font-size:14px;color:#444}
-.list{max-height:220px;overflow:auto;border:1px solid #ccc;border-radius:6px;padding:6px;margin-top:8px}
-.list button{display:block;width:100%;margin:2px 0;font-size:14px;border-width:1px}
+.note{font-size:14px;color:#4a4f57}
+.note:empty{display:none}
+.list{max-height:240px;overflow:auto;border:1px solid #d5dbe6;border-radius:10px;padding:6px;margin-top:4px}
+.list button{display:block;width:100%;margin:2px 0;font-size:14px;border-width:1px;min-height:36px}
 .bad{color:#b00020;font-weight:700}
 .tag{font-size:12px;border:1px solid #666;border-radius:4px;padding:0 4px;margin-right:4px}
-#status{margin-top:10px;padding:8px;background:#eef3ff;border-radius:6px;min-height:36px;font-size:14px}
-.panel{border:1px solid #27364a;border-radius:16px;padding:14px;background:#fff}
-.panel-header{padding-bottom:10px;border-bottom:1px solid #d5dbe6}
-.panel-header h2{font-size:19px}.panel-intro{margin:8px 0 0;line-height:1.45}
-.quick-label{margin:14px 0 6px;font-weight:700;font-size:15px}
-details.a11y-disclosure{margin-top:10px;border-top:1px solid #d5dbe6}
-details.a11y-disclosure>summary{padding:10px 2px;cursor:pointer;font-weight:700;list-style-position:inside}
-details.a11y-disclosure>summary:hover{background:#eef3ff}
-details.a11y-disclosure>.disclosure-body{padding:0 2px 8px}
-details.a11y-disclosure .box{margin-top:0}
-details.ai-options{border-top:0;margin-top:2px}
-details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
-.panel .danger{margin-top:2px}
+#status{margin:12px 0 0;padding:10px 12px;background:#e8f0ff;border-left:4px solid #003a8c;border-radius:8px;font-size:14.5px;line-height:1.45}
+#status:empty{display:none}
+.sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
   const el = (tag, props = {}, ...kids) => {
     const n = document.createElement(tag);
@@ -1275,108 +1347,87 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     host.id = "a11y-helper-host";
     root = host.attachShadow({ mode: "open" });
     const MODE_KEYS = ["screenreader", "elder", "reading", "motor"];
+    const MODES = [
+      ["screenreader", ICON("mode-screenreader", 30), L("螢幕閱讀器", "Screen reader"), L("補上按鈕名稱、地標與選單狀態", "Names, landmarks, menu states")],
+      ["elder", ICON("mode-lowvision", 30), L("長者／低視力", "Low vision"), L("大字、高對比、不用左右捲動", "Large text, high contrast")],
+      ["reading", ICON("mode-reading", 30), L("閱讀友善", "Easy reading"), L("加寬行距、縮短行寬", "Wider spacing, shorter lines")],
+      ["motor", ICON("mode-motor", 30), L("手部與鍵盤", "Motor & keyboard"), L("放大按鈕、清楚的焦點框", "Bigger targets, clear focus")]
+    ];
+    const tool = (attr, icon, title, desc, key) => `<button type="button" class="tool" ${attr}><span class="ti" aria-hidden="true">${icon}</span><span class="tt"><b>${title}</b><small>${desc}</small></span>${key ? `<kbd aria-hidden="true">${MOD === "Option" ? "⌥⇧" : "Alt+Shift+"}${key}</kbd><span class="sr">，${L("快捷鍵", "shortcut")} ${MOD}+Shift+${key}</span>` : ""}</button>`;
+    const sw = (key, title, desc) => `<label class="sw"><input type="checkbox" data-key="${key}"><span><b>${title}</b>${desc ? `<small>${desc}</small>` : ""}</span></label>`;
     root.innerHTML = `
-<style>${PANEL_CSS}
-.box{border:1px solid #d5dbe6;border-radius:10px;padding:10px 12px;margin-top:10px;background:#fafbfe}
-.box h4{margin:0 0 6px;font-size:15px}
-.danger{background:#fff5f5;border-color:#b00020;color:#b00020;font-weight:700}
-</style>
-<button class="launcher" type="button" aria-expanded="false" aria-label="${L("開啟無障礙工具列", "Open accessibility toolbar")}" title="${MOD}+Shift+A" hidden>♿</button>
+<style>${PANEL_CSS}</style>
+<button class="launcher" type="button" aria-expanded="false" aria-label="${L("開啟無障礙工具列", "Open accessibility toolbar")}" title="${MOD}+Shift+A" hidden>${ICON_SVG}</button>
 <div class="toast" role="status" aria-live="polite" hidden></div>
-<section class="panel" role="region" aria-label="${L("無障礙助手", "Accessibility helper")}" hidden>
-  <div class="row panel-header"><h2>${L("無障礙助手", "A11y Helper")}</h2><button type="button" data-close>${L("關閉", "Close")}</button></div>
-  <p class="note panel-intro">${L("所有調整只發生在你的瀏覽器，隨時可還原。", "Changes stay in your browser and can be undone.")}</p>
-  <div class="quick-label">${L("快速啟用", "Quick start")}</div>
+<section class="panel" role="region" aria-labelledby="a11yPanelTitle" hidden>
+  <header class="ph">
+    <div><h2 id="a11yPanelTitle"><span class="logo">${ICON_SVG.replace(/a11yRough/g, "a11yRough2")}</span>${L("無障礙助手", "A11y Helper")}</h2><p class="sub">${L("只改變你看到的網頁，隨時可還原", "Changes stay in your browser and can be undone.")}</p></div>
+    <button type="button" class="iconbtn" data-close aria-label="${L("關閉工具列（Esc）", "Close (Esc)")}" title="${L("關閉（Esc）", "Close (Esc)")}">${ICON("close", 26) || "✕"}</button>
+  </header>
+  <div class="pb">
+  <div id="status" role="status" aria-live="polite"></div>
 
-  <h3>${L("一、視覺與操作輔助", "1. Visual & interaction")}</h3>
-  <div class="presets">${MODE_KEYS.map((k) => `<button type="button" data-preset="${k}">${PRESET_LABEL[k]}</button>`).join("")}</div>
-  <div class="box">
-    <h4>${L("細項微調", "Fine tune")}</h4>
-    <div class="row"><span>${L("文字大小", "Text size")}</span>
-      <div class="stepper"><button type="button" data-text="-1" aria-label="${L("縮小文字", "Smaller")}">A−</button><output id="textLevel" aria-live="polite"></output><button type="button" data-text="1" aria-label="${L("放大文字", "Larger")}">A+</button></div></div>
-    <label>${L("行距與字距", "Spacing")}<select data-key="spacing"><option value="0">${L("原樣", "Default")}</option><option value="1">${L("加寬", "Wider")}</option><option value="2">${L("最寬", "Widest")}</option></select></label>
-    <label>${L("色彩主題", "Theme")}<select data-key="theme"><option value="none">${L("原樣", "Default")}</option><option value="hc">${L("高對比（白底黑字）", "High contrast")}</option><option value="dark">${L("深色", "Dark")}</option><option value="yellow">${L("黑底黃字", "Yellow on black")}</option></select></label>
-    <label><input type="checkbox" data-key="reflow">${L("流動排版（放大後不用左右捲動）", "Reflow (no sideways scroll)")}</label>
-    <label><input type="checkbox" data-key="bigTargets">${L("放大按鈕與連結點擊範圍", "Bigger click targets")}</label>
-    <label><input type="checkbox" data-key="underline">${L("連結一律加底線", "Underline links")}</label>
-    <label><input type="checkbox" data-key="narrow">${L("縮短行寬（易讀）", "Narrow text lines")}</label>
-    <label><input type="checkbox" data-key="noMotion">${L("停止動畫與轉場", "Stop animations")}</label>
-    <label><input type="checkbox" data-key="focus">${L("加強鍵盤焦點框", "Strong focus ring")}</label>
+  <h3 class="sh">${L("選擇輔助模式", "Choose a mode")}</h3>
+  <p class="hint">${L("選一個最符合你需求的模式，之後可在下方「顯示調整」微調。", "Pick the mode that fits you; fine-tune below.")}</p>
+  <div class="modes" role="group" aria-label="${L("輔助模式", "Modes")}">
+    ${MODES.map(([k, icon, t, d]) => `<button type="button" class="mode" data-preset="${k}" aria-pressed="false"><span class="mi" aria-hidden="true">${icon}</span><span class="mt">${t}</span><span class="md">${d}</span><span class="mon" aria-hidden="true">${ICON("check", 16)}${L("使用中", "On")}</span></button>`).join("")}
   </div>
 
-  <h3>${L("二、報讀修復與模擬器", "2. Screen reader & inspection")}</h3>
-  <label><input type="checkbox" data-key="fixes">${L("啟用報讀修復（補名稱、地標、選單狀態…）", "Screen reader fixes")}</label>
-  <label><input type="checkbox" data-key="ai">${L("啟用本機 AI 推測圖示名稱（Gemini Nano）", "Enable on-device AI naming")}</label>
-  <div class="row"><label style="margin:0;flex:1">${L("AI 線索", "AI clues")}<select data-key="aiLevel"><option value="1">${L("只用結構", "Structure only")}</option><option value="2">${L("結構＋周圍文字", "Structure + context")}</option><option value="3">${L("結構＋文字＋截圖（多模態）", "Structure + context + screenshot")}</option><option value="4">${L("僅按鈕截圖（對照）", "Screenshot only")}</option></select></label>
-    <button type="button" class="small" data-ai-diag>${L("AI 診斷", "AI diagnose")}</button></div>
-  <div id="aiStatus" class="note">${L("AI：未啟用", "AI: off")}</div>
-  <pre id="aiDiag" class="note" hidden style="white-space:pre-wrap"></pre>
-
-  <div class="row" style="margin-top:10px">
-    <button type="button" class="primary" data-sim-open>${L("開啟報讀模擬器", "Open simulator")}</button>
-    <button type="button" data-sim-compare>${L("修復前後對照", "Compare before/after")}</button>
-    <button type="button" data-sr-compare>${L(`報讀對照（給視障者，${MOD}+Shift+C）`, `Screen reader A/B (${MOD}+Shift+C)`)}</button>
+  <h3 class="sh">${L("螢幕閱讀器工具", "Screen reader tools")}</h3>
+  <div class="tools">
+    ${tool("data-sim-open", ICON("tool-simulator", 30), L("報讀模擬器", "Screen reader simulator"), L("不裝 NVDA 也能聽網頁會怎麼被唸", "Hear how the page is read"), "R")}
+    ${tool("data-sr-compare", ICON("tool-compare", 30), L("報讀對照", "Original vs fixed"), L("比較原生網頁與插件修復後的唸法", "Compare original and fixed page"), "C")}
+    ${tool("data-sim-compare", ICON("tool-changes", 30), L("修復前後清單", "List of changes"), L("列出每一處唸法的改變", "Every reading that changed"), "")}
   </div>
   <div id="cmpOut" class="note"></div>
+  <div class="switches">
+    ${sw("fixes", L("報讀修復", "Screen reader fixes"), L("補名稱、地標、選單狀態（可完整還原）", "Names, landmarks, states (undoable)"))}
+    ${sw("ai", L("本機 AI 推測圖示名稱", "On-device AI naming"), L("Gemini Nano，資料不外傳", "Gemini Nano, stays on device"))}
+  </div>
+  <details class="sec ai-options"><summary>${L("AI 詳細設定與診斷", "AI settings and diagnosis")}</summary><div class="sec-body">
+    <label class="field">${L("AI 線索", "AI clues")}<select data-key="aiLevel"><option value="1">${L("只用結構", "Structure only")}</option><option value="2">${L("結構＋周圍文字", "Structure + context")}</option><option value="3">${L("結構＋文字＋截圖（多模態）", "Structure + context + screenshot")}</option><option value="4">${L("僅按鈕截圖（對照）", "Screenshot only")}</option></select></label>
+    <div class="row start"><button type="button" class="small" data-ai-diag>${L("AI 診斷", "AI diagnose")}</button></div>
+    <div id="aiStatus" class="note">${L("AI：未啟用", "AI: off")}</div>
+    <pre id="aiDiag" class="note" hidden style="white-space:pre-wrap"></pre>
+  </div></details>
 
-  <div class="box">
-    <h4>${L("統一頁面檢查與報讀預覽", "Unified inspection & preview")}</h4>
-    <div class="row">
+  <details class="sec visual-options"><summary>${L("顯示調整", "Display settings")}<small>${L("文字大小、行距、色彩、按鈕大小、動畫", "Text size, spacing, colors, targets, motion")}</small></summary><div class="sec-body">
+    <div class="field"><span id="textLbl">${L("文字大小", "Text size")}</span>
+      <div class="stepper" role="group" aria-labelledby="textLbl"><button type="button" data-text="-1" aria-label="${L("縮小文字", "Smaller")}">A−</button><output id="textLevel" aria-live="polite"></output><button type="button" data-text="1" aria-label="${L("放大文字", "Larger")}">A+</button></div></div>
+    <label class="field">${L("行距與字距", "Spacing")}<select data-key="spacing"><option value="0">${L("原樣", "Default")}</option><option value="1">${L("加寬", "Wider")}</option><option value="2">${L("最寬", "Widest")}</option></select></label>
+    <label class="field">${L("色彩主題", "Theme")}<select data-key="theme"><option value="none">${L("原樣", "Default")}</option><option value="hc">${L("高對比（白底黑字）", "High contrast")}</option><option value="dark">${L("深色", "Dark")}</option><option value="yellow">${L("黑底黃字", "Yellow on black")}</option></select></label>
+    ${sw("reflow", L("流動排版", "Reflow"), L("放大後不用左右捲動", "No sideways scrolling"))}
+    ${sw("bigTargets", L("放大按鈕與連結點擊範圍", "Bigger click targets"), "")}
+    ${sw("underline", L("連結一律加底線", "Underline links"), "")}
+    ${sw("narrow", L("縮短行寬", "Narrow text lines"), L("長段落較好閱讀", "Easier long reading"))}
+    ${sw("noMotion", L("停止動畫與轉場", "Stop animations"), "")}
+    ${sw("focus", L("加強鍵盤焦點框", "Strong focus ring"), "")}
+  </div></details>
+
+  <details class="sec inspection-options"><summary>${L("檢查與報告", "Inspect and report")}<small>${L("找出問題、標示位置、預覽、匯出 JSON", "Find issues, highlight, preview, export")}</small></summary><div class="sec-body">
+    <div class="row start">
       <button type="button" class="primary" data-scan>${L("檢查問題", "Scan page")}</button>
       <button type="button" data-flag>${L("標示位置", "Highlight")}</button>
       <button type="button" data-copy>${L("複製報告 (JSON)", "Copy JSON")}</button>
     </div>
-    <div id="report" class="note" style="margin-top:6px"></div>
-    <div class="row" style="margin-top:8px">
+    <div id="report" class="note"></div>
+    <div class="row start">
       <select id="rotorKind" aria-label="${L("預覽類型", "Preview type")}"><option value="headings">${L("標題", "Headings")}</option><option value="landmarks">${L("地標", "Landmarks")}</option><option value="links">${L("連結", "Links")}</option><option value="buttons">${L("按鈕", "Buttons")}</option><option value="forms">${L("表單欄位", "Form fields")}</option><option value="images">${L("圖片", "Images")}</option></select>
       <button type="button" data-rotor>${L("預覽項目", "Preview")}</button>
     </div>
     <div id="rotorList" class="list" hidden></div>
-    <div id="fixList" class="note" style="margin-top:8px">${L("尚未修復。", "Nothing fixed yet.")}</div>
+    <div id="fixList" class="note">${L("尚未修復。", "Nothing fixed yet.")}</div>
     <div id="nameList" class="list" hidden></div>
-  </div>
+  </div></details>
 
-  <h3>${L("三、還原網站", "3. Restore")}</h3>
-  <div class="row">
-    <button type="button" class="danger" style="flex:1;text-align:center" data-preset="reset">${PRESET_LABEL.reset}</button>
-    <button type="button" class="small" data-undo>${L("僅撤除報讀修復", "Undo fixes only")}</button>
+  <h3 class="sh">${L("還原", "Restore")}</h3>
+  <div class="restore">
+    <button type="button" class="danger" data-preset="reset" aria-label="${PRESET_LABEL.reset}">${ICON("reset", 22)}${L("還原全部", "Reset all")}</button>
+    <button type="button" data-undo>${L("只撤除報讀修復", "Undo fixes only")}</button>
   </div>
-  <div id="status" role="status" aria-live="polite"></div>
+  </div>
 </section>`;
-    // Keep the first actions visible and place rarely used controls behind
-    // native disclosure widgets. Every existing control keeps its original
-    // element, id and event handler; this changes presentation only.
-    const disclose = (summary, nodes, className, open = false) => {
-      const first = nodes.find(Boolean);
-      if (!first) return null;
-      const details = document.createElement("details");
-      details.className = "a11y-disclosure " + className;
-      details.open = open;
-      const title = document.createElement("summary");
-      title.textContent = summary;
-      const body = document.createElement("div");
-      body.className = "disclosure-body";
-      first.before(details);
-      details.append(title, body);
-      nodes.filter(Boolean).forEach((n) => body.append(n));
-      return details;
-    };
-    const headings = [...root.querySelectorAll("h3")];
-    const visualBox = root.querySelector(".box");
-    disclose(L("自訂顯示與操作", "Display and interaction settings"), [visualBox], "visual-options");
-
-    const aiDiagButton = root.querySelector("[data-ai-diag]");
-    const aiRow = aiDiagButton?.closest(".row");
-    const aiStatus = root.querySelector("#aiStatus");
-    const aiDiag = root.querySelector("#aiDiag");
-    const aiOptions = disclose(L("AI 詳細設定與診斷", "AI settings and diagnosis"), [aiRow, aiStatus, aiDiag], "ai-options");
-
-    const inspectionBox = root.querySelector("#report")?.closest(".box");
-    disclose(L("檢查、標示與報告", "Inspect, highlight and report"), [inspectionBox], "inspection-options");
-
-    const restoreHeading = headings[2];
-    const restoreRow = root.querySelector("[data-preset=reset]")?.closest(".row");
-    disclose(L("還原與進階操作", "Restore and advanced actions"), [restoreHeading, restoreRow], "restore-options");
+    const aiOptions = root.querySelector("details.ai-options");
     const updateAiOptions = () => {
       if (!aiOptions) return;
       aiOptions.hidden = !state.ai;
@@ -1432,8 +1483,13 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     const t = root.querySelector(".toast"); t.hidden = false; t.textContent = msg;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   }
+  // 目前設定符合哪個一鍵模式（只比較視覺與修復相關的設定）
+  const MODE_FIELDS = ["text", "spacing", "theme", "bigTargets", "underline", "noMotion", "focus", "narrow", "reflow", "fixes"];
+  const activePreset = () => ["screenreader", "elder", "reading", "motor"].find((k) => MODE_FIELDS.every((f) => PRESETS[k][f] === state[f])) || null;
   function syncControls() {
     if (!root) return;
+    const act = activePreset();
+    root.querySelectorAll(".mode[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === act)));
     root.querySelectorAll("[data-key]").forEach((c) => { const v = state[c.dataset.key]; if (c.type === "checkbox") c.checked = !!v; else c.value = String(v); });
     root.querySelector("#textLevel").textContent = `${state.text}/4`;
   }
@@ -1579,6 +1635,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     else if (msg?.type === "toggle-sim") { reader.isActive() ? reader.stop() : reader.start(); reply({ message: "ok" }); }
     else if (msg?.type === "toggle-compare" && compare) { compare.toggleDialog(); reply({ message: "ok" }); }
     else if (msg?.type === "toggle-native-view" && compare) { compare.toggleView(); reply({ message: compare.viewLabel() }); }
+    else if (msg?.type === "get-state") { reply({ preset: activePreset(), fixes: state.fixes, voice: !!window.__a11yVoiceOn }); }
     else if (msg?.type === "preset" && PRESETS[msg.name]) { usePreset(msg.name); reply({ message: L(`已套用：${PRESET_LABEL[msg.name]}`, "Applied") }); }
   });
 
@@ -1605,6 +1662,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
       }
       return "";
     },
+    icon: ICON, iconEl,
     afterSimClose: () => { const l = root?.querySelector(".launcher"); if (l && !l.hidden) l.focus(); },
     // 暫時還原所有修復 → 執行 fn → 重新修復（同一個 tick，畫面不會閃）
     withoutFixes: (fn) => { const had = fixesOn(); if (had) undoAll(); try { return fn(); } finally { if (had) { runFixes(true); ai.applyCached(); lastSrItems = null; } } },
@@ -1654,7 +1712,7 @@ details.ai-options>summary{font-size:14px;padding:8px 2px;color:#173f73}
     simActive: () => reader.isActive(),
     compareToggle: () => compare?.toggleDialog(),
     compareView: (v) => compare?.switchTo(v),
-    guide,
+    guide, icon: ICON,
     buildItems: () => reader.buildItems(),
     textOf: (it) => reader.textOf(it),
     accName, visible, contentName, ownText, pageZh,

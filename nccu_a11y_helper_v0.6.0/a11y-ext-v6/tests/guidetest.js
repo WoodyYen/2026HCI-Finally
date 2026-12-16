@@ -10,7 +10,7 @@ const stub = `window.__A11Y_DEBUG=1;window.__utt=[];
    speak(u){window.__utt.push(u.text);this.speaking=true;const me=this,id=(me._id=(me._id||0)+1);setTimeout(()=>{if(id!==me._id)return;me.speaking=false;u.onend&&u.onend()},30)},getVoices(){return []},addEventListener(){}}});
  window.SpeechRecognition=window.webkitSpeechRecognition=function(){window.__rec=this;this.start=()=>{setTimeout(()=>this.onstart&&this.onstart(),0)};this.abort=this.stop=()=>{};};
  window.__say=(t)=>{const r=window.__rec;const res=[{transcript:t,confidence:0.9}];res.isFinal=true;r.onresult({resultIndex:0,results:[res]});};
- window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){window.__msg=f}},sendMessage:async()=>({state:'no-api'})}};`;
+ window.chrome={storage:{local:{_d:{},get(k,cb){cb(this._d)},set(o){Object.assign(this._d,o)}}},runtime:{onMessage:{addListener(f){(window.__msgs=window.__msgs||[]).push(f);window.__msg=(m,sd,r)=>window.__msgs.forEach((g)=>g(m,sd,r))}},sendMessage:async()=>({state:'no-api'})}};`;
 const page = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>引導層測試頁</title>
 <style>body{margin:0;font:16px sans-serif} header{display:flex;justify-content:space-between;padding:8px} nav ul ul{display:none} nav li.open ul{display:block} .dlg{position:fixed;top:30%;left:30%;background:#fff;border:1px solid}</style></head><body>
 <header><a href="/" id="logo">首頁</a><button id="search" aria-label="搜尋">🔍</button></header>
@@ -144,6 +144,18 @@ const ok = (cond, name, info = '') => { console.log(`${cond ? '✔' : '✖'} ${n
     const live = await p.evaluate(() => window.__a11yCompare._debug().live);
     ok(/^已移到/.test(live) && /。/.test(live), '「前往」：播報位置與操作方式', live);
   } else { await p.evaluate(() => window.__a11yCompare.closeDialog()); console.log('（此頁沒有差異項目，略過）'); }
+
+  console.log('\n════ 8. 工具列：目前套用的模式會標示「使用中」（aria-pressed）');
+  await sh((r) => { r.querySelector('.launcher').hidden = false; r.querySelector('.launcher').click(); });
+  await sh((r) => r.querySelector('.mode[data-preset=elder]').click()); await p.waitForTimeout(200);
+  await sh((r) => r.querySelector('.launcher').click()); await p.waitForTimeout(100);
+  const pressed = await sh((r) => [...r.querySelectorAll('.mode[data-preset]')].map((b) => b.dataset.preset + '=' + b.getAttribute('aria-pressed')).join(' '));
+  ok(/elder=true/.test(pressed) && !/screenreader=true|reading=true|motor=true/.test(pressed), '套用「長者／低視力」後只有它是使用中', pressed);
+  const gs = await p.evaluate(() => new Promise((res) => window.__msg({ type: 'get-state' }, {}, res)));
+  ok(gs && gs.preset === 'elder', '彈出視窗查詢目前模式（get-state）', JSON.stringify(gs));
+  await sh((r) => r.querySelector('[data-preset=reset]').click()); await p.waitForTimeout(150);
+  await sh((r) => r.querySelector('.launcher').click()); await p.waitForTimeout(100);
+  ok(await sh((r) => ![...r.querySelectorAll('.mode[data-preset]')].some((b) => b.getAttribute('aria-pressed') === 'true')), '還原全部後沒有任何模式是使用中');
 
   console.log('\n頁面錯誤：', errs);
   ok(errs.length === 0, '沒有頁面錯誤');

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Accessibility extension icon</title>
+  <defs>
+    <filter id="rough" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="3"/>
+    </filter>
+  </defs>
+  <g filter="url(#rough)" transform="translate(-3,8)">
+    <path fill="#D2704E" fill-rule="evenodd" d="M18,26 C40,23 70,24 96,25 C99,46 98,72 99,98 C70,101 42,100 17,99 C16,74 17,50 18,26 Z M28,33 C46,32 70,32 88,33 L88,39 C70,40 46,40 28,39 Z"/>
+    <g fill="none" stroke="#1F1E1C" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="5" d="M16,72 C30,52 70,48 88,68"/>
+      <path stroke-width="5" d="M87,72 C72,89 38,91 22,76"/>
+      <path stroke-width="2" opacity="0.75" d="M30,82 C44,91 66,91 80,81"/>
+      <path stroke-width="5" d="M101,57 C107,63 107,77 101,83"/>
+      <path stroke-width="5" d="M110,48 C121,59 121,81 110,92"/>
+      <path stroke-width="2" opacity="0.75" d="M115,52 C124,63 124,78 116,88"/>
+      <path stroke-width="4" d="M106,20 L110,13 M114,28 L121,26"/>
+    </g>
+    <circle cx="53" cy="70" r="8" fill="#1F1E1C"/>
+    <circle cx="56" cy="67" r="2.4" fill="#F5F1E8"/>
+  </g>
+</svg>

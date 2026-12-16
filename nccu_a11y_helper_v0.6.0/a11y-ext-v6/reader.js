@@ -323,7 +323,7 @@ window.__A11Y_READER = (H) => {
     ui.detail.value = String(detail());
     ui.cap.classList.toggle("bad", !!it?.flag && it.flag === "unnamed");
     ui.count.textContent = items.length ? `${idx + 1} / ${items.length}` : "0 / 0";
-    ui.play.textContent = playing ? T("⏸ 暫停", "⏸ Pause") : T("▶ 朗讀", "▶ Read");
+    ui.play.replaceChildren(...[H.iconEl?.(playing ? "pause" : "play", 20), playing ? T("暫停", "Pause") : T("朗讀", "Read")].filter(Boolean));
     ui.play.setAttribute("aria-label", playing ? T("暫停（空白鍵）", "Pause (Space)") : T("連續朗讀（空白鍵）", "Read all (Space)"));
     ui.play.title = ui.play.getAttribute("aria-label");
     ui.rateOut.textContent = `${rate}×`;
@@ -360,7 +360,7 @@ window.__A11Y_READER = (H) => {
     const i = items.findIndex((x) => x.kind === "landmark" && x.role === "main");
     if (i >= 0) { go(i); return; }
     speakSegs([{ t: T("找不到主要內容地標，報讀器使用者無法一鍵跳到內容", "no main landmark found"), lang: pageTag() }]);
-    if (ui) ui.cap.textContent = T("⚠ 找不到主要內容地標（沒有 main）", "⚠ No main landmark");
+    if (ui) ui.cap.textContent = T("注意：找不到主要內容地標（沒有 main）", "Note: no main landmark");
   }
   function setRate(r) {
     rate = Math.max(0.5, Math.min(3, Math.round(r * 4) / 4));
@@ -386,7 +386,9 @@ window.__A11Y_READER = (H) => {
 .simbar label{margin:0;min-height:0}
 .simbar button{text-align:center}
 .simbar button,.simbar select{font:inherit;color:#111;background:#fff;border:0;border-radius:8px;min-height:34px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-.simbar button.icon{min-width:34px;padding:4px 6px;text-align:center}
+.simbar button.icon{min-width:36px;padding:3px 5px;text-align:center;display:inline-grid;place-items:center}
+.simbar button.withico,.simbar button.primary{display:inline-flex;align-items:center;gap:5px;padding-left:6px}
+.simbar .ico{display:block;flex:none;object-fit:contain}
 .simbar button.ghost{background:rgba(255,255,255,.12);color:#fff}
 .simbar button.primary{background:#ffbf00;color:#111;font-weight:700}
 .simbar button:hover{filter:brightness(.92)}
@@ -423,10 +425,11 @@ window.__A11Y_READER = (H) => {
     const bar = mk("div", { class: "simbar", tabindex: "0", role: "group", "aria-label": L("報讀模擬器", "Screen reader simulator"), hidden: "" });
 
     const play = btn("", "", togglePlay, "primary");
-    const prev = btn("⏮", L("上一項（←）", "Previous (←)"), () => step(-1), "icon");
-    const next = btn("⏭", L("下一項（→）", "Next (→)"), () => step(1), "icon");
-    const whereB = btn(L("📍 位置", "📍 Where"), L("這是哪裡（W）", "Where am I (W)"), whereAmI);
-    const pressB = btn(L("👆 按下", "👆 Press"), L("按下目前項目並唸出結果（Enter）", "Activate (Enter)"), pressCurrent);
+    const I = (n, sz = 22) => H.iconEl?.(n, sz) || null;
+    const prev = btn(I("prev") || "⏮", L("上一項（←）", "Previous (←)"), () => step(-1), "icon");
+    const next = btn(I("next") || "⏭", L("下一項（→）", "Next (→)"), () => step(1), "icon");
+    const whereB = btn([I("where"), L("位置", "Where")], L("這是哪裡（W）", "Where am I (W)"), whereAmI, "withico");
+    const pressB = btn([I("press"), L("按下", "Press")], L("按下目前項目並唸出結果（Enter）", "Activate (Enter)"), pressCurrent, "withico");
     const count = mk("span", { class: "count", "aria-label": L("目前項目／總數", "Position") }, "0 / 0");
     const rateOut = mk("b", { class: "rate", "aria-hidden": "true" }, "1×");
     const rateGrp = mk("div", { class: "rategrp", role: "group", "aria-label": L("朗讀速度", "Speech rate") },
@@ -436,10 +439,10 @@ window.__A11Y_READER = (H) => {
       title: L("字幕與框旁文字大小", "Caption text size"), oninput: (e) => setCapSize(Number(e.target.value)) });
     const fontGrp = mk("div", { class: "fontgrp", role: "group", "aria-label": L("文字大小", "Text size") },
       mk("small", { "aria-hidden": "true" }, "A"), fontIn, mk("big", { "aria-hidden": "true" }, "A"));
-    const moreB = btn(L("⚙", "⚙"), L("更多設定與說明", "More settings"), () => toggleMore(), "icon ghost");
+    const moreB = btn(I("settings") || "⚙", L("更多設定與說明", "More settings"), () => toggleMore(), "icon");
     moreB.setAttribute("aria-expanded", "false");
-    const posB = btn("⇅", L("控制列移到上方或下方", "Move bar to top or bottom"), () => { H.setState({ simPos: posPref() === "top" ? "bottom" : "top" }); placeBar(true); }, "icon ghost");
-    const close = btn("✕", L("結束模擬器（Esc）", "Close (Esc)"), () => stop(), "icon ghost");
+    const posB = btn(I("move-bar") || "⇅", L("控制列移到上方或下方", "Move bar to top or bottom"), () => { H.setState({ simPos: posPref() === "top" ? "bottom" : "top" }); placeBar(true); }, "icon");
+    const close = btn(I("close") || "✕", L("結束模擬器（Esc）", "Close (Esc)"), () => stop(), "icon");
     const cap = mk("div", { class: "cap", "aria-live": "off" });
 
     // 「⚙ 更多」：導覽類型、提示程度、速度快捷、跳轉、交接、靜音、說明
@@ -460,9 +463,9 @@ window.__A11Y_READER = (H) => {
       mk("div", { class: "row" }, mk("label", {}, L("導覽", "Navigate"), mode_), mk("label", {}, L("提示", "Hints"), detailSel)),
       mk("div", { class: "row" }, mk("span", { class: "lbl" }, L("速度", "Rate")), ...quick, mk("i", { class: "sep" }), mk("label", {}, muteBox, L("靜音（只看字幕）", "Mute"))),
       mk("div", { class: "row" },
-        btn(L("⏩ 跳過區塊", "⏩ Skip section"), L("跳過這個區塊（S）", "Skip section (S)"), skipSection, "ghost"),
-        btn(L("跳到主要內容", "To main"), L("跳到主要內容（M）", "To main (M)"), toMain, "ghost"),
-        btn(L("⌨ 焦點移到這裡", "⌨ Focus here"), L("把鍵盤焦點移到這裡並關閉模擬器（Shift+Enter）", "Focus here (Shift+Enter)"), handOver, "ghost")),
+        btn([I("skip-section", 20), L("跳過區塊", "Skip section")], L("跳過這個區塊（S）", "Skip section (S)"), skipSection, "withico"),
+        btn(L("跳到主要內容", "To main"), L("跳到主要內容（M）", "To main (M)"), toMain),
+        btn([I("focus-here", 20), L("焦點移到這裡", "Focus here")], L("把鍵盤焦點移到這裡並關閉模擬器（Shift+Enter）", "Focus here (Shift+Enter)"), handOver, "withico")),
       help);
     function toggleMore(open) {
       const o = open ?? more.hidden;

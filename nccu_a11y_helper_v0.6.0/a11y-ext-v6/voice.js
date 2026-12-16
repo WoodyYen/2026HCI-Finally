@@ -873,6 +873,7 @@
     cfg.on = false; saveCfg(); clearTimeout(restartTimer);
     try { rec && rec.abort(); } catch (e) {}
     listening = false; dictating = false; stopAuto(); renderMode();
+    status("語音操作已關閉。按「開始聆聽」或 Alt+Shift+V 可重新開啟", "muted");   // 不留下「已開啟」的舊訊息
     if (!keepBar && tts.state === "idle") hideBar();
   }
   const restartRec = () => { if (!cfg.on) return; try { rec && rec.abort(); } catch (e) {} listening = false; clearTimeout(restartTimer); restartTimer = setTimeout(startRec, 300); };
@@ -881,36 +882,60 @@
   let host = null, root = null, layer = null;
   const CSS = `
 :host{all:initial}
-.bar{position:fixed;top:12px;right:12px;z-index:2147483647;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#fff;color:#111;border:3px solid #111;border-radius:12px;padding:10px 12px;font:15px/1.45 system-ui,"Noto Sans TC",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+/* 與工具列相同的設計規格；z-index 低於對話框（報讀對照等 modal 永遠在上面） */
+.bar{position:fixed;top:12px;right:12px;z-index:2147483640;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#111;border:2px solid #1c2430;border-radius:16px;padding:0;
+  font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 14px 44px rgba(0,0,0,.35)}
 .bar[hidden]{display:none}
-.hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.hd h2{font-size:16px;margin:0;flex:1}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#999;margin-right:4px;vertical-align:middle}
-.dot.on{background:#0a8a2a;box-shadow:0 0 0 3px #b7f0c4}.dot.sleep{background:#c98a00}.dot.dict{background:#0050c8;box-shadow:0 0 0 3px #bcd4ff}
-button,select{font:inherit;font-size:14px;padding:6px 9px;border:2px solid #222;border-radius:7px;background:#fff;color:#111;cursor:pointer;min-height:36px}
+.hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:10px 10px 10px 14px;background:#003a8c;color:#fff}
+.hd h2{font-size:17px;font-weight:800;margin:0;flex:1;display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:#aab3c2;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.dot.on{background:#2ee66b;box-shadow:0 0 0 4px rgba(46,230,107,.35)}.dot.sleep{background:#ffbf00}.dot.dict{background:#7fb2ff;box-shadow:0 0 0 4px rgba(127,178,255,.4)}
+button,select{font:inherit;font-size:15px;padding:6px 12px;border:2px solid #3a4250;border-radius:10px;background:#fff;color:#111;cursor:pointer;min-height:42px}
 button:hover{background:#eef3ff}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid #ffbf00;box-shadow:0 0 0 7px #000}
+.hd button{flex:none;background:transparent;color:#fff;border-color:rgba(255,255,255,.75);min-width:42px;padding:4px 10px}
+.hd button:hover{background:rgba(255,255,255,.16)}
+.hd button.pri{background:#ffbf00;color:#111;border-color:#ffbf00;font-weight:800}
+.hd button.iconbtn{background:#fff;border-color:#fff;display:grid;place-items:center;padding:0;width:42px}
+.hd button.iconbtn:hover{background:#eef3ff}
+.ico{display:block;flex:none;object-fit:contain}
+.row button{display:inline-flex;align-items:center;gap:5px}
+.row[aria-label="朗讀控制"]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.row[aria-label="朗讀控制"] button{justify-content:center;padding:6px 4px;font-size:14.5px;gap:3px;white-space:nowrap}
+.hd button.pri:hover{background:#ffd24d}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffbf00;outline-offset:2px;box-shadow:0 0 0 6px #111}
 button.pri{background:#003a8c;color:#fff;border-color:#003a8c}
-button.ok{background:#0a6b25;color:#fff;border-color:#0a6b25}
-button.no{background:#b00020;color:#fff;border-color:#b00020}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.heard{min-height:22px;color:#555;font-size:14px;margin-top:6px;word-break:break-all}
+button.ok{background:#0a6b25;color:#fff;border-color:#0a6b25;font-weight:800}
+button.no{background:#b00020;color:#fff;border-color:#b00020;font-weight:800}
+.body{padding:10px 14px 14px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.heard{color:#4a4f57;font-size:14px;margin-top:2px;word-break:break-all}
+.heard:has(b:empty){display:none}
 .heard b{color:#111}
-.msg{min-height:22px;font-weight:600;margin:4px 0}
-.msg.ok{color:#0a6b25}.msg.warn{color:#b00020}.msg.muted{color:#777;font-weight:400}
-.confirm{border:3px solid #b00020;background:#fff5f5;border-radius:10px;padding:8px;margin:6px 0}
+.msg{font-weight:700;margin:6px 0;padding:8px 12px;border-left:4px solid #003a8c;background:#f4f6fa;border-radius:8px;line-height:1.45}
+.msg:empty{display:none}
+.msg.ok{color:#0a5a20;border-left-color:#0a6b25;background:#eefaf1}.msg.warn{color:#9a001c;border-left-color:#b00020;background:#fff3f4}.msg.muted{color:#4a4f57;font-weight:400}
+.confirm{border:3px solid #b00020;background:#fff5f5;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}
 .confirm[hidden]{display:none}
-.tts{color:#003a8c;font-size:13px;min-height:18px}
-details{border-top:1px solid #ccc;margin-top:8px;padding-top:6px}
-summary{cursor:pointer;font-weight:700}
-label{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:14px}
-pre{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,monospace;background:#f3f3f3;padding:6px;border-radius:6px;margin:6px 0}
-ul{margin:4px 0;padding-left:18px;font-size:13.5px}
-.test{background:#fffbe6;border:2px dashed #c98a00;border-radius:8px;padding:6px 8px;font-size:15px}
+.tts{color:#003a8c;font-size:14px}
+.tts:empty{display:none}
+details{border:1px solid #d5dbe6;border-radius:12px;margin-top:10px}
+summary{cursor:pointer;font-weight:800;padding:10px 14px;min-height:44px;display:flex;align-items:center;border-radius:12px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";margin-right:8px;transition:transform .15s;display:inline-block}
+details[open]>summary::before{transform:rotate(90deg)}
+summary:hover{background:#f4f6fa}
+details>*:not(summary){margin-left:14px;margin-right:14px}
+details[open]{padding-bottom:10px}
+label{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px;min-height:40px}
+input[type=checkbox]{width:20px;height:20px;accent-color:#003a8c}
+pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f4f6fa;padding:8px;border-radius:8px;margin:6px 0}
+ul{margin:4px 0;padding-left:18px;font-size:14.5px}
+.test{background:#fffbe6;border:2px dashed #c98a00;border-radius:10px;padding:8px 10px;font-size:15px}
 .test[hidden]{display:none}
-.layer{position:fixed;inset:0;pointer-events:none;z-index:2147483646}
-.num{position:fixed;min-width:20px;padding:1px 5px;background:#ffe600;color:#000;border:2px solid #000;border-radius:6px;font:700 13px/16px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.layer{position:fixed;inset:0;pointer-events:none;z-index:2147483639}
+.num{position:fixed;min-width:22px;padding:1px 6px;background:#ffe600;color:#000;border:2px solid #000;border-radius:6px;font:800 14px/17px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .mini .body{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
   const HELP = [
     ["開關", "說明／休眠／開始聆聽／關閉語音／復原／不對（標記誤觸發並復原）"],
@@ -939,7 +964,7 @@ ul{margin:4px 0;padding-left:18px;font-size:13.5px}
     <button type="button" class="pri" data-v="toggle">開始聆聽</button>
     <button type="button" data-v="sleep">休眠</button>
     <button type="button" data-v="mini" aria-expanded="true" aria-label="收合語音面板">－</button>
-    <button type="button" data-v="close" aria-label="關閉語音面板">✕</button></div>
+    <button type="button" class="iconbtn" data-v="close" aria-label="關閉語音面板">${CORE.icon?.("close", 22) || "✕"}</button></div>
   <div class="body">
   <div class="heard" aria-hidden="true">聽到：<b></b></div>
   <div class="msg" role="status" aria-live="polite"></div>
@@ -947,10 +972,10 @@ ul{margin:4px 0;padding-left:18px;font-size:13.5px}
     <div class="row"><button type="button" class="ok" data-v="yes">確定</button><button type="button" class="no" data-v="no">取消</button></div></div>
   <div class="test" hidden></div>
   <div class="row" role="group" aria-label="朗讀控制">
-    <button type="button" data-v="readSel">▶ 朗讀選取</button>
-    <button type="button" data-v="pause">⏸ 暫停</button>
-    <button type="button" data-v="resume">⏵ 繼續</button>
-    <button type="button" data-v="stop">⏹ 停止</button>
+    <button type="button" data-v="readSel" aria-label="朗讀選取文字">${CORE.icon?.("voice-read-selection", 20) || ""}朗讀</button>
+    <button type="button" data-v="pause">${CORE.icon?.("pause", 20) || ""}暫停</button>
+    <button type="button" data-v="resume">${CORE.icon?.("play", 20) || ""}繼續</button>
+    <button type="button" data-v="stop">${CORE.icon?.("stop", 20) || ""}停止</button>
   </div>
   <div class="tts" role="status" aria-live="polite"></div>
   <details data-sec="opts"><summary>設定</summary>

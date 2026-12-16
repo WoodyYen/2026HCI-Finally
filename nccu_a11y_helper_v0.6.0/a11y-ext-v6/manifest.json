@@ -1,31 +1,55 @@
 {
   "manifest_version": 3,
   "name": "NCCU A11y Helper",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Adds assistive accessibility annotations to web pages.",
-  "permissions": ["storage", "activeTab", "offscreen", "contextMenus"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "offscreen",
+    "contextMenus"
+  ],
   "action": {
     "default_title": "NCCU Accessibility Helper",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
   },
   "background": {
     "service_worker": "background.js"
   },
   "commands": {
     "toggle-panel": {
-      "suggested_key": { "default": "Alt+Shift+A" },
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
       "description": "Toggle the accessibility toolbar"
     },
     "toggle-sim": {
-      "suggested_key": { "default": "Alt+Shift+R" },
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
       "description": "Toggle the screen-reader simulator"
     },
     "toggle-voice": {
-      "suggested_key": { "default": "Alt+Shift+V" },
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
       "description": "Toggle voice control (speech commands)"
     },
     "read-selection": {
-      "suggested_key": { "default": "Alt+Shift+S" },
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
       "description": "Read the selected text aloud"
     },
     "toggle-compare": {
@@ -37,9 +61,33 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://*/*", "http://*/*"],
-      "js": ["profiles.js", "namer.js", "ai-core.js", "ai-pass.js", "reader.js", "guide.js", "compare.js", "content.js", "pinyin-data.js", "voice.js"],
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "profiles.js",
+        "namer.js",
+        "ai-core.js",
+        "ai-pass.js",
+        "reader.js",
+        "guide.js",
+        "compare.js",
+        "content.js",
+        "pinyin-data.js",
+        "voice.js"
+      ],
       "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/ui/*.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }
