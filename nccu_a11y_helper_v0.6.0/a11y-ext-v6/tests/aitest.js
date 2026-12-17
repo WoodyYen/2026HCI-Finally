@@ -25,7 +25,7 @@ async function load(b,avail){const c=await b.newContext({locale:'zh-TW'});const 
  await p.goto('https://example.test/page');await p.evaluate(chromeStub);if(avail)await p.evaluate(mockLM(avail)); else await p.evaluate(()=>{try{delete window.LanguageModel}catch(e){}; window.LanguageModel=undefined;});
  for(const s of scripts)await p.addScriptTag({content:s});p.__errs=errs;return p}
 const names=(p)=>p.evaluate(()=>['b1','b2','b3','b4','b5','b6','ok'].map(id=>id+'='+(document.getElementById(id).getAttribute('aria-label')||'(無)')).join('  '));
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
  console.log('═══ 情境 A：模型可用（模擬）');
  let p=await load(b,'available');
  await sh(p,(r)=>{r.querySelector('[data-key=ai]').click()}); await p.waitForTimeout(2500);
@@ -36,7 +36,7 @@ const names=(p)=>p.evaluate(()=>['b1','b2','b3','b4','b5','b6','ok'].map(id=>id+
  assert.strictEqual(await p.evaluate(()=>document.getElementById('b3').getAttribute('aria-label')),null);
  assert.strictEqual(await p.evaluate(()=>document.getElementById('b5').getAttribute('aria-label')),'可能是：關閉');
  assert.strictEqual(await p.evaluate(()=>document.getElementById('ok').getAttribute('aria-label')),null);
- assert.strictEqual(await p.evaluate(()=>document.getElementById('campus').getAttribute('alt')),'campus building');
+ assert.strictEqual(await p.evaluate(()=>document.getElementById('campus').getAttribute('alt')),'可能是：campus building');
  console.log('狀態列：',await p.evaluate(()=>window.__a11yAI.statusLine()));
  console.log('availability() 選項：',await p.evaluate(()=>window.__availOpts));
  console.log('詢問次數(prompt)：',await p.evaluate(()=>window.__prompts.length),'；全部帶 responseConstraint：',await p.evaluate(()=>window.__prompts.every(x=>x.hasSchema)));

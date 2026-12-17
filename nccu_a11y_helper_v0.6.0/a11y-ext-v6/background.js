@@ -1,7 +1,17 @@
+const COMMAND_MAP = {
+  "toggle-panel": { type: "toggle-panel" },
+  "toggle-sim": { type: "toggle-sim" },
+  "toggle-voice": { type: "toggle-voice" },
+  "read-selection": { type: "voice-read-selection" },
+  // v0.8 報讀對照（Chrome 最多只能預設 4 組快捷鍵，這兩組在網頁內已有 Alt+Shift+C／N，也可在 chrome://extensions/shortcuts 另設）
+  "toggle-compare": { type: "toggle-compare" },
+  "toggle-native-view": { type: "toggle-native-view" }
+};
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== "toggle-panel" && command !== "toggle-sim") return;
+  const msg = COMMAND_MAP[command];
+  if (!msg) return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: command }).catch(() => {});
+  if (tab?.id) chrome.tabs.sendMessage(tab.id, msg).catch(() => {});
 });
 
 // ───── AI 備援路徑：內容腳本 → 背景 → 離屏頁（Prompt API 需要視窗環境，service worker 不能用）─────
@@ -47,15 +57,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-// ───── v0.7 新增：語音操作快捷鍵與右鍵「朗讀選取文字」─────
-chrome.commands.onCommand.addListener(async (command) => {
-  const map = { "toggle-voice": { type: "toggle-voice" }, "read-selection": { type: "voice-read-selection" },
-    // v0.8 報讀對照（Chrome 最多只能預設 4 組快捷鍵，這兩組在網頁內已有 Alt+Shift+C／N，也可在 chrome://extensions/shortcuts 另設）
-    "toggle-compare": { type: "toggle-compare" }, "toggle-native-view": { type: "toggle-native-view" } };
-  if (!map[command]) return;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id) chrome.tabs.sendMessage(tab.id, map[command]).catch(() => {});
-});
+// ───── v0.7 新增：右鍵「朗讀選取文字」與「開啟／關閉語音操作」─────
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "a11y-read-selection", title: "朗讀選取文字（無障礙助手）", contexts: ["selection"] }, () => void chrome.runtime.lastError);
   chrome.contextMenus.create({ id: "a11y-toggle-voice", title: "開啟／關閉語音操作（無障礙助手）", contexts: ["page"] }, () => void chrome.runtime.lastError);

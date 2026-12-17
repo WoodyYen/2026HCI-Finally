@@ -568,7 +568,6 @@ window.__A11Y_READER = (H) => {
     const after = buildItems();
     const before = H.withoutFixes(() => buildItems());
     // 重新修復後，元素不變，所以可用元素當鍵對照
-    const key = (it) => it.kind + "|" + (it.kind === "text" ? it.name : "") ;
     const bMap = new Map(); before.forEach((it) => { const a = bMap.get(it.el) || []; a.push(it); bMap.set(it.el, a); });
     const aMap = new Map(); after.forEach((it) => { const a = aMap.get(it.el) || []; a.push(it); aMap.set(it.el, a); });
     const changes = [];

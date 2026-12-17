@@ -21,6 +21,7 @@
     focus: true,
     narrow: false,
     reflow: false,      // 流動排版：放大後不需左右捲動（WCAG 1.4.10）
+    readingGuide: "none", // 滑鼠閱讀導引：none | line（單行文字螢光筆）| ruler（整條閱讀尺）
     fixes: false,       // 報讀修復（改 DOM 屬性，可完整還原）
     ai: false,          // AI 推測圖示按鈕名稱（Gemini Nano，本機）
     aiLevel: 3,         // AI 線索：1 = 結構；2 = 結構 + 文字；3 = 結構 + 文字 + 截圖；4 = 僅截圖
@@ -31,7 +32,7 @@
   const PRESETS = {
     screenreader: { ...DEFAULTS, underline: true, focus: true, fixes: true },
     elder:        { ...DEFAULTS, text: 2, spacing: 1, theme: "hc", underline: true, reflow: true, fixes: true },
-    reading:      { ...DEFAULTS, text: 1, spacing: 2, narrow: true, underline: true },
+    reading:      { ...DEFAULTS, text: 1, spacing: 2, narrow: true, underline: true, readingGuide: "line" },
     motor:        { ...DEFAULTS, text: 1, bigTargets: true, focus: true, fixes: true },
     reset:        { ...DEFAULTS, focus: false }
   };
@@ -564,6 +565,150 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after{
       .forEach((p) => { const [k, c] = p.split(":"); if (state[k]) h.add("a11y-" + c); });
     applyTextScale(state.text);
     applyReadingLayout(state.spacing, state.narrow);
+    syncReadingGuide();
+  }
+
+  /* 滑鼠閱讀導引：單行文字螢光筆（line）與整條閱讀尺（ruler），繪製於 Shadow DOM 內，不改動網頁 DOM */
+  const RG_BLOCK_SEL = "p,li,dd,dt,td,th,blockquote,figcaption,h1,h2,h3,h4,h5,h6,pre,legend,caption";
+  let rgBar = null, rgBound = false, rgRaf = 0, rgLastX = -1, rgLastY = -1;
+  const rgRange = document.createRange();
+  const hideReadingGuide = () => { if (rgBar) rgBar.hidden = true; };
+  function guideBlock(el) {
+    for (let p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      if (p.matches(RG_BLOCK_SEL) || !/^inline$/.test(getComputedStyle(p).display)) return p;
+    }
+    return el || document.body;
+  }
+  function caretAt(x, y) {
+    if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) return { node: pos.offsetNode, offset: pos.offset };
+    }
+    if (document.caretRangeFromPoint) {
+      const r = document.caretRangeFromPoint(x, y);
+      if (r) return { node: r.startContainer, offset: r.startOffset };
+    }
+    return null;
+  }
+  function charRectAt(node, offset, x, y) {
+    const txt = node.textContent || "";
+    const len = txt.length;
+    if (!txt.trim()) return null;
+    const hitRect = (r) => r && r.width > 0 && r.height > 0 &&
+      x >= r.left - 14 && x <= r.right + 14 && y >= r.top - 8 && y <= r.bottom + 8;
+    let i = Math.max(0, Math.min(len - 1, offset));
+    if (i > 0 && !/\S/.test(txt[i]) && /\S/.test(txt[i - 1])) i--;
+    if (/\S/.test(txt[i])) {
+      rgRange.setStart(node, i);
+      rgRange.setEnd(node, Math.min(len, i + 1));
+      const r = rgRange.getBoundingClientRect();
+      if (hitRect(r)) return r;
+    }
+    rgRange.selectNodeContents(node);
+    for (const r of rgRange.getClientRects()) if (hitRect(r)) return r;
+    return null;
+  }
+  function lineBoxAt(x, y) {
+    const caret = caretAt(x, y);
+    if (!caret || caret.node.nodeType !== 3) return null;
+    const ref = charRectAt(caret.node, caret.offset, x, y);
+    if (!ref || !caret.node.parentElement) return null;
+    const block = guideBlock(caret.node.parentElement);
+    if (!block || block.closest("#a11y-helper-host,#a11y-voice-host")) return null;
+    const vertical = /^vertical/i.test(getComputedStyle(block).writingMode || "");
+    const rects = [];
+    const w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let tn; (tn = w.nextNode());) {
+      if (!tn.textContent || !tn.parentElement) continue;
+      if (tn.parentElement.closest("script,style,noscript,template,[hidden],[aria-hidden='true']")) continue;
+      if (guideBlock(tn.parentElement) !== block) continue;
+      rgRange.selectNodeContents(tn);
+      for (const r of rgRange.getClientRects()) {
+        if (r.width <= 0 || r.height <= 0) continue;
+        const overlap = vertical
+          ? Math.min(r.right, ref.right) - Math.max(r.left, ref.left) > Math.min(r.width, ref.width) * 0.35
+          : Math.min(r.bottom, ref.bottom) - Math.max(r.top, ref.top) > Math.min(r.height, ref.height) * 0.35;
+        if (overlap) rects.push(r);
+      }
+    }
+    if (!rects.length) return null;
+    // 僅合併同一欄內的連續片段（避開 CSS multi-column 跨欄空白）
+    rects.sort((a, b) => (vertical ? a.top - b.top : a.left - b.left));
+    const maxGap = Math.max(48, (vertical ? ref.width : ref.height) * 3);
+    const hitIdx = rects.findIndex((r) => vertical ? (r.bottom >= ref.top - 2 && r.top <= ref.bottom + 2) : (r.right >= ref.left - 2 && r.left <= ref.right + 2));
+    if (hitIdx < 0) return null;
+    let s = hitIdx, e = hitIdx;
+    while (s > 0 && (vertical ? rects[s].top - rects[s - 1].bottom : rects[s].left - rects[s - 1].right) <= maxGap) s--;
+    while (e < rects.length - 1 && (vertical ? rects[e + 1].top - rects[e].bottom : rects[e + 1].left - rects[e].right) <= maxGap) e++;
+    let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+    for (let k = s; k <= e; k++) {
+      const r = rects[k];
+      if (r.left < minL) minL = r.left;
+      if (r.top < minT) minT = r.top;
+      if (r.right > maxR) maxR = r.right;
+      if (r.bottom > maxB) maxB = r.bottom;
+    }
+    const left = Math.max(0, minL - 4);
+    const top = Math.max(0, minT - 2);
+    const right = Math.min(innerWidth, maxR + 4);
+    const bottom = Math.min(innerHeight, maxB + 2);
+    return right > left && bottom > top ? { left, top, width: right - left, height: bottom - top } : null;
+  }
+  function updateReadingGuide(x, y) {
+    if (!rgBar || state.readingGuide === "none") { hideReadingGuide(); return; }
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { hideReadingGuide(); return; }
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || hit.closest("#a11y-helper-host,#a11y-voice-host")) { hideReadingGuide(); return; }
+    if (state.readingGuide === "ruler") {
+      const cs = getComputedStyle(hit);
+      const lh = parseFloat(cs.lineHeight);
+      const fs = parseFloat(cs.fontSize);
+      const rawH = !Number.isNaN(lh) ? lh : (!Number.isNaN(fs) ? fs * 1.5 : 30);
+      const h = Math.max(24, Math.min(56, Math.round(rawH) + 6));
+      const top = Math.max(0, Math.min(innerHeight - h, Math.round(y - h / 2)));
+      Object.assign(rgBar.style, { left: "0px", top: top + "px", width: innerWidth + "px", height: h + "px" });
+      rgBar.hidden = false;
+      return;
+    }
+    const box = lineBoxAt(x, y);
+    if (!box) { hideReadingGuide(); return; }
+    Object.assign(rgBar.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px" });
+    rgBar.hidden = false;
+  }
+  const onRgMove = (e) => {
+    rgLastX = e.clientX; rgLastY = e.clientY;
+    if (rgRaf) return;
+    rgRaf = requestAnimationFrame(() => { rgRaf = 0; updateReadingGuide(rgLastX, rgLastY); });
+  };
+  const onRgScroll = () => {
+    if (rgLastX < 0 || rgRaf) return;
+    rgRaf = requestAnimationFrame(() => { rgRaf = 0; updateReadingGuide(rgLastX, rgLastY); });
+  };
+  function syncReadingGuide() {
+    if (!rgBar && root) rgBar = root.querySelector(".rg-bar");
+    if (!rgBar) return;
+    const mode = state.readingGuide || "none";
+    rgBar.className = "rg-bar" +
+      (mode === "ruler" ? " ruler" : "") +
+      (state.theme === "dark" ? " dark-theme" : state.theme === "yellow" ? " yellow-theme" : "") +
+      (state.noMotion ? " nomotion" : "");
+    if (mode === "none") {
+      hideReadingGuide();
+      if (rgBound) {
+        document.removeEventListener("mousemove", onRgMove, true);
+        document.removeEventListener("mouseleave", hideReadingGuide);
+        window.removeEventListener("scroll", onRgScroll, true);
+        rgBound = false;
+      }
+      return;
+    }
+    if (!rgBound) {
+      document.addEventListener("mousemove", onRgMove, { capture: true, passive: true });
+      document.addEventListener("mouseleave", hideReadingGuide);
+      window.addEventListener("scroll", onRgScroll, { capture: true, passive: true });
+      rgBound = true;
+    }
+    if (rgLastX >= 0) updateReadingGuide(rgLastX, rgLastY);
   }
 
   /* ═════════════════════════ 4. 共用工具 ═════════════════════════ */
@@ -1285,6 +1430,7 @@ button.small{min-height:36px;padding:4px 10px;font-size:14px}
 .tool .tt b{font-weight:800}
 .tool .tt small{font-size:13.5px;color:#4a4f57}
 .tool.primary .tt small{color:#dbe6ff}
+.tool[aria-pressed=true]{border-color:#003a8c;background:#e8f0ff;box-shadow:inset 0 0 0 2px #003a8c}
 kbd{flex:none;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid #9aa3b2;border-bottom-width:2px;border-radius:6px;padding:0 6px;color:#222;background:#f4f6fa;white-space:nowrap}
 .tool.primary kbd{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.55)}
 /* 開關列 */
@@ -1333,6 +1479,16 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
 #status{margin:12px 0 0;padding:10px 12px;background:#e8f0ff;border-left:4px solid #003a8c;border-radius:8px;font-size:14.5px;line-height:1.45}
 #status:empty{display:none}
 .sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.rg-bar{position:fixed;left:0;top:0;z-index:2147483644;pointer-events:none;border-radius:4px;
+  background:rgba(255,235,59,.38);box-shadow:inset 0 0 0 1px rgba(180,140,0,.35);
+  transition:top .05s linear,left .05s linear,width .05s linear,height .05s linear}
+.rg-bar.ruler{border-radius:0;background:rgba(255,235,59,.24);border-top:2px solid rgba(200,150,0,.55);border-bottom:2px solid rgba(200,150,0,.55);box-shadow:none}
+.rg-bar.dark-theme{background:rgba(138,180,255,.28);box-shadow:inset 0 0 0 1px rgba(138,180,255,.55)}
+.rg-bar.dark-theme.ruler{background:rgba(138,180,255,.20);border-top-color:rgba(138,180,255,.65);border-bottom-color:rgba(138,180,255,.65)}
+.rg-bar.yellow-theme{background:rgba(0,255,255,.24);box-shadow:inset 0 0 0 1px rgba(0,255,255,.6)}
+.rg-bar.yellow-theme.ruler{background:rgba(0,255,255,.18);border-top-color:rgba(0,255,255,.7);border-bottom-color:rgba(0,255,255,.7)}
+.rg-bar.nomotion{transition:none}
+.rg-bar[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
   const el = (tag, props = {}, ...kids) => {
@@ -1357,6 +1513,7 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     const sw = (key, title, desc) => `<label class="sw"><input type="checkbox" data-key="${key}"><span><b>${title}</b>${desc ? `<small>${desc}</small>` : ""}</span></label>`;
     root.innerHTML = `
 <style>${PANEL_CSS}</style>
+<div class="rg-bar" aria-hidden="true" hidden></div>
 <button class="launcher" type="button" aria-expanded="false" aria-label="${L("開啟無障礙工具列", "Open accessibility toolbar")}" title="${MOD}+Shift+A" hidden>${ICON_SVG}</button>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <section class="panel" role="region" aria-labelledby="a11yPanelTitle" hidden>
@@ -1372,6 +1529,19 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
   <div class="modes" role="group" aria-label="${L("輔助模式", "Modes")}">
     ${MODES.map(([k, icon, t, d]) => `<button type="button" class="mode" data-preset="${k}" aria-pressed="false"><span class="mi" aria-hidden="true">${icon}</span><span class="mt">${t}</span><span class="md">${d}</span><span class="mon" aria-hidden="true">${ICON("check", 16)}${L("使用中", "On")}</span></button>`).join("")}
   </div>
+  <details class="sec visual-options"><summary>${L("顯示調整", "Display settings")}<small>${L("文字大小、行距、閱讀導引、色彩、動畫", "Text size, spacing, reading guide, colors, motion")}</small></summary><div class="sec-body">
+    <div class="field"><span id="textLbl">${L("文字大小", "Text size")}</span>
+      <div class="stepper" role="group" aria-labelledby="textLbl"><button type="button" data-text="-1" aria-label="${L("縮小文字", "Smaller")}">A−</button><output id="textLevel" aria-live="polite"></output><button type="button" data-text="1" aria-label="${L("放大文字", "Larger")}">A+</button></div></div>
+    <label class="field">${L("行距與字距", "Spacing")}<select data-key="spacing"><option value="0">${L("原樣", "Default")}</option><option value="1">${L("加寬", "Wider")}</option><option value="2">${L("最寬", "Widest")}</option></select></label>
+    <label class="field">${L("色彩主題", "Theme")}<select data-key="theme"><option value="none">${L("原樣", "Default")}</option><option value="hc">${L("高對比（白底黑字）", "High contrast")}</option><option value="dark">${L("深色", "Dark")}</option><option value="yellow">${L("黑底黃字", "Yellow on black")}</option></select></label>
+    <label class="field">${L("滑鼠閱讀導引", "Reading guide")}<select data-key="readingGuide"><option value="none">${L("關閉", "Off")}</option><option value="line">${L("單行文字螢光筆", "Line highlighter")}</option><option value="ruler">${L("整條閱讀尺", "Reading ruler")}</option></select></label>
+    ${sw("reflow", L("流動排版", "Reflow"), L("放大後不用左右捲動", "No sideways scrolling"))}
+    ${sw("bigTargets", L("放大按鈕與連結點擊範圍", "Bigger click targets"), "")}
+    ${sw("underline", L("連結一律加底線", "Underline links"), "")}
+    ${sw("narrow", L("縮短行寬", "Narrow text lines"), L("長段落較好閱讀", "Easier long reading"))}
+    ${sw("noMotion", L("停止動畫與轉場", "Stop animations"), "")}
+    ${sw("focus", L("加強鍵盤焦點框", "Strong focus ring"), "")}
+  </div></details>
 
   <h3 class="sh">${L("螢幕閱讀器工具", "Screen reader tools")}</h3>
   <div class="tools">
@@ -1391,20 +1561,8 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     <pre id="aiDiag" class="note" hidden style="white-space:pre-wrap"></pre>
   </div></details>
 
-  <details class="sec visual-options"><summary>${L("顯示調整", "Display settings")}<small>${L("文字大小、行距、色彩、按鈕大小、動畫", "Text size, spacing, colors, targets, motion")}</small></summary><div class="sec-body">
-    <div class="field"><span id="textLbl">${L("文字大小", "Text size")}</span>
-      <div class="stepper" role="group" aria-labelledby="textLbl"><button type="button" data-text="-1" aria-label="${L("縮小文字", "Smaller")}">A−</button><output id="textLevel" aria-live="polite"></output><button type="button" data-text="1" aria-label="${L("放大文字", "Larger")}">A+</button></div></div>
-    <label class="field">${L("行距與字距", "Spacing")}<select data-key="spacing"><option value="0">${L("原樣", "Default")}</option><option value="1">${L("加寬", "Wider")}</option><option value="2">${L("最寬", "Widest")}</option></select></label>
-    <label class="field">${L("色彩主題", "Theme")}<select data-key="theme"><option value="none">${L("原樣", "Default")}</option><option value="hc">${L("高對比（白底黑字）", "High contrast")}</option><option value="dark">${L("深色", "Dark")}</option><option value="yellow">${L("黑底黃字", "Yellow on black")}</option></select></label>
-    ${sw("reflow", L("流動排版", "Reflow"), L("放大後不用左右捲動", "No sideways scrolling"))}
-    ${sw("bigTargets", L("放大按鈕與連結點擊範圍", "Bigger click targets"), "")}
-    ${sw("underline", L("連結一律加底線", "Underline links"), "")}
-    ${sw("narrow", L("縮短行寬", "Narrow text lines"), L("長段落較好閱讀", "Easier long reading"))}
-    ${sw("noMotion", L("停止動畫與轉場", "Stop animations"), "")}
-    ${sw("focus", L("加強鍵盤焦點框", "Strong focus ring"), "")}
-  </div></details>
-
-  <details class="sec inspection-options"><summary>${L("檢查與報告", "Inspect and report")}<small>${L("找出問題、標示位置、預覽、匯出 JSON", "Find issues, highlight, preview, export")}</small></summary><div class="sec-body">
+  <h3 class="sh">${L("檢查與報告", "Inspect and report")}</h3>
+  <details class="sec inspection-options"><summary>${L("頁面檢查、元素預覽與修復明細", "Scan, preview & fix details")}<small>${L("找出問題、標示位置、預覽、匯出 JSON", "Find issues, highlight, preview, export")}</small></summary><div class="sec-body">
     <div class="row start">
       <button type="button" class="primary" data-scan>${L("檢查問題", "Scan page")}</button>
       <button type="button" data-flag>${L("標示位置", "Highlight")}</button>
@@ -1419,6 +1577,11 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     <div id="fixList" class="note">${L("尚未修復。", "Nothing fixed yet.")}</div>
     <div id="nameList" class="list" hidden></div>
   </div></details>
+
+  <h3 class="sh">${L("語音操作", "Voice control")}</h3>
+  <div class="tools">
+    ${tool("data-voice-toggle", ICON("voice-mic", 30), L("開啟／關閉語音操作", "Voice control"), L("說「這是哪裡」「列出按鈕」「點 3」", "Say commands or show numbers"), "V")}
+  </div>
 
   <h3 class="sh">${L("還原", "Restore")}</h3>
   <div class="restore">
@@ -1441,8 +1604,10 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     const panel = root.querySelector(".panel");
     const setOpen = (open) => {
       if (open) launcher.hidden = false;
+      const wasOpen = !panel.hidden;
       panel.hidden = !open; launcher.setAttribute("aria-expanded", String(open));
-      if (open) { root.querySelector("[data-preset]").focus(); renderDetails(); } else launcher.focus();
+      if (open) { root.querySelector("[data-preset]").focus(); renderDetails(); }
+      else if (wasOpen) launcher.focus();
     };
     host.__toggle = () => setOpen(panel.hidden);
     launcher.hidden = !(profile?.launcher);
@@ -1474,6 +1639,11 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     root.querySelector("[data-sim-open]").addEventListener("click", () => { setOpen(false); reader.start(); });
     root.querySelector("[data-sim-compare]").addEventListener("click", showCompare);
     root.querySelector("[data-sr-compare]").addEventListener("click", () => { setOpen(false); compare?.openDialog(); });
+    root.querySelector("[data-voice-toggle]").addEventListener("click", () => {
+      const msg = window.__A11Y_CORE?.toggleVoice?.();
+      syncControls();
+      say(msg || L("語音模組尚未載入。", "Voice module not loaded."));
+    });
     syncControls();
   }
 
@@ -1484,7 +1654,7 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   }
   // 目前設定符合哪個一鍵模式（只比較視覺與修復相關的設定）
-  const MODE_FIELDS = ["text", "spacing", "theme", "bigTargets", "underline", "noMotion", "focus", "narrow", "reflow", "fixes"];
+  const MODE_FIELDS = ["text", "spacing", "theme", "bigTargets", "underline", "noMotion", "focus", "narrow", "reflow", "readingGuide", "fixes"];
   const activePreset = () => ["screenreader", "elder", "reading", "motor"].find((k) => MODE_FIELDS.every((f) => PRESETS[k][f] === state[f])) || null;
   function syncControls() {
     if (!root) return;
@@ -1492,6 +1662,10 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     root.querySelectorAll(".mode[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === act)));
     root.querySelectorAll("[data-key]").forEach((c) => { const v = state[c.dataset.key]; if (c.type === "checkbox") c.checked = !!v; else c.value = String(v); });
     root.querySelector("#textLevel").textContent = `${state.text}/4`;
+    const vt = root.querySelector("[data-voice-toggle]");
+    if (vt) vt.setAttribute("aria-pressed", String(!!window.__A11Y_CORE?.voiceActive?.()));
+    const ao = root.querySelector("details.ai-options");
+    if (ao) { ao.hidden = !state.ai; if (!state.ai) ao.open = false; }
   }
   function commit(msg) {
     lastSrItems = null;
@@ -1635,7 +1809,7 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     else if (msg?.type === "toggle-sim") { reader.isActive() ? reader.stop() : reader.start(); reply({ message: "ok" }); }
     else if (msg?.type === "toggle-compare" && compare) { compare.toggleDialog(); reply({ message: "ok" }); }
     else if (msg?.type === "toggle-native-view" && compare) { compare.toggleView(); reply({ message: compare.viewLabel() }); }
-    else if (msg?.type === "get-state") { reply({ preset: activePreset(), fixes: state.fixes, voice: !!window.__a11yVoiceOn }); }
+    else if (msg?.type === "get-state") { reply({ preset: activePreset(), fixes: state.fixes, voice: !!window.__A11Y_CORE?.voiceActive?.() }); }
     else if (msg?.type === "preset" && PRESETS[msg.name]) { usePreset(msg.name); reply({ message: L(`已套用：${PRESET_LABEL[msg.name]}`, "Applied") }); }
   });
 
@@ -1716,7 +1890,8 @@ ul{margin:6px 0;padding-left:20px} li{margin:4px 0}
     buildItems: () => reader.buildItems(),
     textOf: (it) => reader.textOf(it),
     accName, visible, contentName, ownText, pageZh,
-    isOwnUI: H.isOwnUI
+    isOwnUI: H.isOwnUI,
+    onVoiceChange: () => syncControls()
   };
 
   buildPanel();

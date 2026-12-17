@@ -8,9 +8,9 @@
   node simtest.js  # 報讀模擬器快捷鍵、語速與修復前後對照測試
   node aitest.js   # AI 推測管線測試（使用 ai.html 與模擬模型）
   node comparetest.js  # 報讀對照：原生 ⇄ 插件即時切換、播報內容、對話框鍵盤操作與焦點、完整還原
-  node guidetest.js    # 引導層：位置、操作方式、按下並回報結果、明顯的框、模擬器／語音／對照整合
+  node guidetest.js    # 引導層（位置／操作／結果／框）、工具列語音鈕與滑鼠閱讀導引（49 項）、模擬器／語音／對照整合
   node voicetest.js  # 語音指令／聽寫／高風險確認／朗讀暫停繼續停止／誤觸發與任務指令數（模擬 SpeechRecognition）
-                     # 沒有 Playwright 內建 Chromium 時：PW_CHANNEL=chrome node voicetest.js
+                     # 沒有 Playwright 內建 Chromium 時：所有腳本皆可使用 PW_CHANNEL=chrome node <檔名>
 
 說明：
 - 所有腳本皆使用相對路徑（__dirname），不需要手動修改路徑。

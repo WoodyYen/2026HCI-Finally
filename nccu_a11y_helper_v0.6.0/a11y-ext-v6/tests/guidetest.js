@@ -157,6 +157,44 @@ const ok = (cond, name, info = '') => { console.log(`${cond ? '✔' : '✖'} ${n
   await sh((r) => r.querySelector('.launcher').click()); await p.waitForTimeout(100);
   ok(await sh((r) => ![...r.querySelectorAll('.mode[data-preset]')].some((b) => b.getAttribute('aria-pressed') === 'true')), '還原全部後沒有任何模式是使用中');
 
+  // 工具列「語音操作」按鈕（在「還原」上方）可切換語音面板與狀態
+  ok(await sh((r) => r.querySelector('[data-voice-toggle]').getAttribute('aria-pressed')) === 'true', '語音操作已開啟時，工具列按鈕為使用中');
+  await sh((r) => r.querySelector('[data-voice-toggle]').click()); await p.waitForTimeout(100);
+  ok(await sh((r) => r.querySelector('[data-voice-toggle]').getAttribute('aria-pressed')) === 'false', '點一下工具列語音按鈕可關閉語音');
+  await sh((r) => r.querySelector('[data-voice-toggle]').click()); await p.waitForTimeout(100);
+  ok(await sh((r) => r.querySelector('[data-voice-toggle]').getAttribute('aria-pressed')) === 'true' &&
+     await p.evaluate(() => !document.getElementById('a11y-voice-host').shadowRoot.querySelector('.bar').hidden), '再點一下可重新開啟右上角語音面板');
+
+  console.log('\n════ 9. 滑鼠閱讀導引：單行文字螢光筆與整條閱讀尺（閱讀友善預設開啟）');
+  await p.evaluate(() => {
+    const pEl = document.createElement('p');
+    pEl.id = 'rg-para';
+    pEl.style.cssText = 'width:260px;font:16px/1.6 sans-serif;margin:16px';
+    pEl.textContent = '這是一段較長的多行文字用來測試滑鼠單行文字螢光筆是否只會亮起滑鼠停住的那一行而不會整段一起亮起。';
+    document.querySelector('main').insertBefore(pEl, document.querySelector('main').firstChild);
+    pEl.scrollIntoView({ block: 'center' });
+  });
+  await sh((r) => r.querySelector('.mode[data-preset=reading]').click()); await p.waitForTimeout(200);
+  ok(await sh((r) => r.querySelector('[data-key=readingGuide]').value) === 'line', '套用「閱讀友善」後預設開啟「單行文字螢光筆」');
+  const box = await p.evaluate(() => {
+    const r = document.getElementById('rg-para').getBoundingClientRect();
+    return { x: r.left + 40, y1: r.top + 14, y2: r.top + 48, height: r.height };
+  });
+  await p.mouse.move(box.x, box.y1); await p.waitForTimeout(120);
+  const rg1 = await sh((r) => { const b = r.querySelector('.rg-bar'); const rc = b.getBoundingClientRect(); return { hidden: b.hidden, top: rc.top, width: rc.width, height: rc.height }; });
+  ok(!rg1.hidden && rg1.height > 10 && rg1.height < box.height * 0.6 && rg1.width < 320, '單行螢光筆只標亮滑鼠所在的第一行', JSON.stringify(rg1));
+  await p.mouse.move(box.x, box.y2); await p.waitForTimeout(120);
+  const rg2 = await sh((r) => { const b = r.querySelector('.rg-bar'); const rc = b.getBoundingClientRect(); return { hidden: b.hidden, top: rc.top, height: rc.height }; });
+  ok(!rg2.hidden && rg2.top > rg1.top + 10, '滑鼠移到下一行時螢光筆跟著往下移動', `${rg1.top} → ${rg2.top}`);
+  await p.mouse.move(550, 450); await p.waitForTimeout(120);
+  ok(await sh((r) => r.querySelector('.rg-bar').hidden), '滑鼠移到空白處時單行螢光筆自動隱藏');
+  await sh((r) => { r.querySelector('.launcher').click(); const sel = r.querySelector('[data-key=readingGuide]'); sel.value = 'ruler'; sel.dispatchEvent(new Event('change')); r.querySelector('[data-close]').click(); });
+  await p.mouse.move(550, 480); await p.waitForTimeout(120);
+  const rgRuler = await sh((r) => { const b = r.querySelector('.rg-bar'); const rc = b.getBoundingClientRect(); return { hidden: b.hidden, isRuler: b.classList.contains('ruler'), width: rc.width }; });
+  ok(!rgRuler.hidden && rgRuler.isRuler && rgRuler.width >= 1090, '可切換為橫跨畫面的「整條閱讀尺」', JSON.stringify(rgRuler));
+  await sh((r) => { r.querySelector('.launcher').click(); r.querySelector('[data-preset=reset]').click(); }); await p.waitForTimeout(120);
+  ok(await sh((r) => r.querySelector('.rg-bar').hidden && r.querySelector('[data-key=readingGuide]').value === 'none'), '還原全部後閱讀導引關閉並隱藏');
+
   console.log('\n頁面錯誤：', errs);
   ok(errs.length === 0, '沒有頁面錯誤');
   console.log(`\n全部通過：${pass} 項`);

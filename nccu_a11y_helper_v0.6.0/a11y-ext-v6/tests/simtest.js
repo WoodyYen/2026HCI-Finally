@@ -11,7 +11,7 @@ async function load(b,name,url){const c=await b.newContext({locale:'zh-TW',viewp
  await p.goto(url);await p.evaluate(stub);for(const s of scripts)await p.addScriptTag({content:s});p.__errs=errs;return p}
 const cap=(p)=>sh(p,(r)=>r.querySelector('.simbar .cap').textContent);
 const utt=(p)=>p.evaluate(()=>{const u=window.__utt.slice(-1)[0];return u?`"${u.t}" lang=${u.lang} rate=${u.rate}`:'(none)'});
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
  let p=await load(b,'dhl','https://dhl.lib.nccu.edu.tw/p/x.php');
  // ── 修復前的朗讀稿
  console.log('════ 修復前 朗讀稿（前 22 項）');

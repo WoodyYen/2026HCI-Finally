@@ -74,6 +74,12 @@ const wait = (p) => p.waitForTimeout(350);   // 切換有 300ms 防連按
   assert.strictEqual(await sh(p, (r) => r.querySelector('.cmp-dlg').hidden), true);
   assert.strictEqual(await p.evaluate(() => document.activeElement.matches('#m1>a')), true, 'Esc 後焦點應回到原元素');
 
+  // 右上角關閉按鈕（.cmp-x）可關閉對話框
+  await p.keyboard.press('Alt+Shift+KeyC'); await p.waitForTimeout(100);
+  assert.strictEqual(await sh(p, (r) => !r.querySelector('.cmp-dlg').hidden && !!r.querySelector('.cmp-dlg .cmp-x')), true);
+  await sh(p, (r) => r.querySelector('.cmp-dlg .cmp-x').click());
+  assert.strictEqual(await sh(p, (r) => r.querySelector('.cmp-dlg').hidden), true);
+
   console.log('\n════ 7. 「前往」按鈕把焦點移到元素（標題暫時可聚焦，離開後移除 tabindex）');
   await p.keyboard.press('Alt+Shift+KeyC'); await p.waitForTimeout(100);
   await sh(p, (r) => r.querySelector('#cmpDiff button.go').click());

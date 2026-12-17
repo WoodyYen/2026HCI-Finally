@@ -37,7 +37,7 @@ const page = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><t
   // 指令解析
   const parse = (t) => p.evaluate((x) => window.__a11yVoice.parse(x), t);
   for (const [t, id] of [['放大文字', 'textUp'], ['請幫我放大文字', 'textUp'], ['開啟高對比', 'themeHC'], ['關閉高對比', 'themeOff'], ['向下捲動', 'down'], ['顯示編號', 'numbersOn'], ['點 5', 'number'], ['第五個', 'number'],
-    ['點擊 搜尋', 'click'], ['聽寫', 'dictation'], ['朗讀選取文字', 'readSel'], ['暫停', 'ttsPause'], ['繼續朗讀', 'ttsResume'], ['停止朗讀', 'ttsStop'], ['捲到最上面', 'top'], ['回上一頁', 'back'], ['開始任務', 'taskStart'], ['今天天氣很好', null], ['告訴我你可以說的指令', 'help'], ['有什麼指令可以用', 'help'], ['你可以做什麼', 'help'], ['這個要怎麼用', 'help'], ['使用說明', 'help'], ['點擊 使用說明', 'click'], ['輸入 操作說明', 'type'], ['電機 搜尋', 'click'], ['電擊打招呼', 'click'], ['點級 登入', 'click'], ['開始停寫', 'dictation'], ['顯示編碼', 'numbersOn'], ['開啟高隊比', 'themeHC'], ['浪讀選取文字', 'readSel'], ['電機系', null], ['墊幾 搜尋', 'click'], ['店級打招呼', 'click'], ['電集 最新消息', 'click'], ['開始挺謝', 'dictation'], ['顯示便好', 'numbersOn'], ['開啟高度比', 'themeHC'], ['放大聞字', 'textUp'], ['像下捲動', 'down'], ['向哈捲動', null], ['電機工程學系', 'click']])
+    ['點擊 搜尋', 'click'], ['聽寫', 'dictation'], ['朗讀選取文字', 'readSel'], ['暫停', 'ttsPause'], ['繼續朗讀', 'ttsResume'], ['停止朗讀', 'ttsStop'], ['捲到最上面', 'top'], ['回上一頁', 'back'], ['開始任務', 'taskStart'], ['今天天氣很好', null], ['告訴我你可以說的指令', 'help'], ['有什麼指令可以用', 'help'], ['你可以做什麼', 'help'], ['這個要怎麼用', 'help'], ['使用說明', 'help'], ['點擊 使用說明', 'click'], ['輸入 操作說明', 'type'], ['電機 搜尋', 'click'], ['電擊打招呼', 'click'], ['點級 登入', 'click'], ['開始停寫', 'dictation'], ['顯示編碼', 'numbersOn'], ['開啟高隊比', 'themeHC'], ['浪讀選取文字', 'readSel'], ['電機系', null], ['墊幾 搜尋', 'click'], ['店級打招呼', 'click'], ['電集 最新消息', 'click'], ['開始挺謝', 'dictation'], ['顯示便好', 'numbersOn'], ['開啟高度比', 'themeHC'], ['放大聞字', 'textUp'], ['像下捲動', 'down'], ['向哈捲動', null], ['電機工程學系', 'click'], ['開啟螢光筆', 'rgLine'], ['開啟閱讀尺', 'rgRuler'], ['關閉螢光筆', 'rgOff']])
     ok((await parse(t)) === id, `解析「${t}」→ ${id}`);
 
   // 視覺設定走原本 commit 流程
@@ -45,6 +45,9 @@ const page = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><t
   await say('開啟高對比'); ok(/a11y-th-hc/.test(await html()), '開啟高對比 → a11y-th-hc');
   await say('不對'); ok(!/a11y-th-hc/.test(await html()), '「不對」→ 標記誤觸發並復原高對比', await msg());
   await say('縮小文字'); ok(!/a11y-t1/.test(await html()), '縮小文字 → 還原');
+  await say('開啟螢光筆'); ok((await p.evaluate(() => window.__A11Y_CORE.getState().readingGuide)) === 'line', '開啟螢光筆 → line');
+  await say('開啟閱讀尺'); ok((await p.evaluate(() => window.__A11Y_CORE.getState().readingGuide)) === 'ruler', '開啟閱讀尺 → ruler');
+  await say('關閉螢光筆'); ok((await p.evaluate(() => window.__A11Y_CORE.getState().readingGuide)) === 'none', '關閉螢光筆 → none');
 
   // 捲動
   await say('向下捲動'); await p.waitForTimeout(600); const y = await p.evaluate(() => scrollY); ok(y > 300, '向下捲動', `scrollY=${y}`);

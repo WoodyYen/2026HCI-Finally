@@ -3,7 +3,8 @@
  * 信心處理（對應提案文件）：
  *   high   → 直接補名稱
  *   medium → 名稱前加「可能是：」
- *   low / other → 不補，只在「需人工處理」列表附上 AI 的英文提示 */
+ *   low / 互動元件 other → 不補，只在「需人工處理」列表附上 AI 的英文提示
+ *   圖片（<img>）other 且信心 high/medium → 套用英文描述為 alt（依信心決定是否加「可能是：」） */
 window.__A11Y_AIPASS = (H) => {
   const AI = globalThis.A11Y_AI;
   const NAMER = window.__A11Y_NAMER;
@@ -11,6 +12,7 @@ window.__A11Y_AIPASS = (H) => {
   const log = [];                       // 每次詢問的原始回應（評估用）
   const hints = new Map();              // el → AI 的英文提示（低信心時）
   const cache = new Map();              // 線索簽名 → {raw, parsed}
+  const failed = new Set();             // 本次頁面已失敗的線索簽名（避免 DOM 變動或重開時重複失敗詢問）
   const CACHE_KEY = "ai:" + location.origin + location.pathname;
   let route = null;                     // {via:'content'|'offscreen', st, imageSt}
   let status = "未啟用";
@@ -32,7 +34,7 @@ window.__A11Y_AIPASS = (H) => {
       const part = ctx === "slide" ? "an image carousel" : ctx === "page" ? "pagination" : "general page content";
       const lines = [`Element: <${tag}>`, `Part of: ${part}`];
       const sig = hash([level, tag, ctx, el.outerHTML.replace(/\s+/g, " ").slice(0, 200)].join("¦"));
-      return { lines, sig, ctx, strong: false };
+      return { lines, sig, ctx, strong: false, isImage: tag === "img" };
     }
     const icons = [...el.querySelectorAll("i,span,svg,img,em,use")].slice(0, 5);
     const iconCls = icons.map((x) => x.getAttribute("class") || "").filter(Boolean);
@@ -75,7 +77,7 @@ window.__A11Y_AIPASS = (H) => {
     // 簽名：不含 id／數字／位置，讓同一種控制項（例如 20 個輪播箭頭）共用一次詢問
     const sig = hash([level, tag, (el.getAttribute("class") || "").replace(/\d+/g, "#"), iconCls.join("|").replace(/\d+/g, "#"), imgName.replace(/\d+/g, "#"), useRef, ctx,
       Object.keys(attrs).filter((k) => k !== "id").sort().join(","), attrs.title || ""].join("¦"));
-    return { lines, sig, ctx, strong };
+    return { lines, sig, ctx, strong, isImage: tag === "img" };
   }
 
   /* ─────────── 截圖擷取與裁切（chrome.tabs.captureVisibleTab） ─────────── */
@@ -135,46 +137,35 @@ window.__A11Y_AIPASS = (H) => {
     return `AI：${status}${modeNote}｜詢問 ${s.asked}（含截圖 ${s.withImage}／快取 ${s.cached}）、補名 ${s.high + s.medium}（高 ${s.high}／中 ${s.medium}）、略過 ${s.low + s.other}、錯誤 ${s.errors}`;
   }
 
-  /* ─────────── 候選：規則層後仍無名稱的連結／按鈕 ─────────── */
+  /* ─────────── 候選：規則層後仍無名稱的連結／按鈕／圖片 ─────────── */
   function candidates() {
-    {
-      const all = H.getUnresolved();
-      // Issue titles are localized, so collect nameable unresolved elements by
-      // type. This also brings missing-alt images into the AI pass.
-      const set = new Set(Object.values(all).flatMap((items) => [...items]));
-      const nameable = (el) => {
-        if (el.tagName === "IMG") {
-          const alt = el.getAttribute("alt");
-          // alt="" is an explicit decorative-image decision. A missing alt or
-          // a non-empty generic alt (for example "image") is a safe AI
-          // candidate when the rule layer has already marked it unresolved.
-          return alt === null || (!!alt.trim() && H.meaningless(alt));
-        }
-        if (el.tagName === "INPUT" && el.type === "image") return !el.getAttribute("alt") && !el.getAttribute("aria-label");
-        return el.matches?.("a,button,[role=button]") ||
-          (el.tagName === "INPUT" && /^(button|submit|reset)$/i.test(el.type));
-      };
-      return [...set].filter((el) => el.isConnected && nameable(el) && !H.isIgnored(el) && !H.isOwnUI(el) && H.visible(el)).slice(0, 40);
-    }
-    const u = H.getUnresolved();
-    const set = new Set([...(u["沒有名稱的連結"] || []), ...(u["沒有名稱的按鈕"] || [])]);
-    return [...set].filter((el) => el.isConnected && !H.isIgnored(el) && !H.isOwnUI(el) && H.visible(el)).slice(0, 40);
+    const all = H.getUnresolved();
+    // Issue titles are localized, so collect nameable unresolved elements by
+    // type. This also brings missing-alt images into the AI pass.
+    const set = new Set(Object.values(all).flatMap((items) => [...items]));
+    const nameable = (el) => {
+      if (el.tagName === "IMG") {
+        const alt = el.getAttribute("alt");
+        // alt="" is an explicit decorative-image decision. A missing alt or
+        // a non-empty generic alt (for example "image") is a safe AI
+        // candidate when the rule layer has already marked it unresolved.
+        return alt === null || (!!alt.trim() && H.meaningless(alt));
+      }
+      if (el.tagName === "INPUT" && el.type === "image") return !el.getAttribute("alt") && !el.getAttribute("aria-label");
+      return el.matches?.("a,button,[role=button]") ||
+        (el.tagName === "INPUT" && /^(button|submit|reset)$/i.test(el.type));
+    };
+    return [...set].filter((el) => el.isConnected && nameable(el) && !H.isIgnored(el) && !H.isOwnUI(el) && H.visible(el)).slice(0, 40);
   }
 
   function toResult(el, res, clues) {
-    {
-      const p = res.parsed;
-      const conf = AI.calibrate(p, clues);
-      // Keep a visual description only when the model explicitly rates it as a
-      // useful answer. Low-confidence descriptions are hints, never alt text.
-      const name = p.function === "other"
-        ? ((p.confidence === "high" || p.confidence === "medium") ? String(p.label_en || "").trim().slice(0, 120) : "")
-        : AI.toName(p.function, clues.ctx, H.pageZh());
-      return { conf, name, fn: p.function, labelEn: p.label_en || "" };
-    }
     const p = res.parsed;
     const conf = AI.calibrate(p, clues);
-    const name = p.function === "other" ? "" : AI.toName(p.function, clues.ctx, H.pageZh());
+    // Only apply "other" descriptions for <img> elements when calibrated confidence
+    // is high or medium; interactive controls with "other" stay hints only.
+    const name = p.function === "other"
+      ? (el.tagName === "IMG" && (conf === "high" || conf === "medium") ? String(p.label_en || "").trim().slice(0, 120) : "")
+      : AI.toName(p.function, clues.ctx, H.pageZh());
     return { conf, name, fn: p.function, labelEn: p.label_en || "" };
   }
   function apply(el, res, clues) {
@@ -218,7 +209,7 @@ window.__A11Y_AIPASS = (H) => {
       const lvl = H.getState().aiLevel;
       const list = candidates();
       const prepared = list.map((el) => ({ el, clues: cluesFor(el, lvl) }));
-      const needAsk = prepared.some((x) => !cache.has(x.clues.sig));
+      const needAsk = prepared.some((x) => !cache.has(x.clues.sig) && !failed.has(x.clues.sig));
       let shotImg = null;
       if (lvl >= 3 && needAsk) {
         if (route.imageSt === "available") shotImg = await captureViewport();
@@ -227,6 +218,7 @@ window.__A11Y_AIPASS = (H) => {
 
       for (const { el, clues } of prepared) {
         if (!H.getState().ai) break;
+        if (failed.has(clues.sig)) continue;
         let res = cache.get(clues.sig);
         if (res) stats.cached++;
         else {
@@ -238,7 +230,7 @@ window.__A11Y_AIPASS = (H) => {
           stats.asked++;
           if (clues.imageDataUrl) stats.withImage++;
           try { res = await ask(clues); cache.set(clues.sig, { raw: res.raw, parsed: res.parsed }); dirty = true; }
-          catch (e) { stats.errors++; log.push({ el: H.cssPath(el), error: String(e.message || e) }); continue; }
+          catch (e) { failed.add(clues.sig); stats.errors++; log.push({ el: H.cssPath(el), error: String(e.message || e) }); continue; }
         }
         log.push({ el: H.cssPath(el), level: lvl, usedImage: !!clues.imageDataUrl, raw: res.raw, ...toResult(el, res, clues) });
         apply(el, res, clues);

@@ -4,7 +4,8 @@
  * 設計重點（依 2026-11 查到的官方文件）：
  *  - Prompt API 目前支援的輸入／輸出語言只有 en、ja、es、de、fr，【不含中文】。
  *    所以不讓模型直接寫中文名稱：請它從「固定功能清單」挑一個 function，
- *    再由程式對應成中文。清單裡沒有的（other）只保留英文描述當提示，不會自動寫進網頁。
+ *    再由程式對應成中文。清單裡沒有的（other）對互動元件只保留英文描述當提示，
+ *    僅針對圖片（<img>）且信心為 high / medium 時才會將英文描述套用為 alt。
  *  - 用 responseConstraint（JSON schema）強制輸出格式，避免解析失敗。
  *  - 補錯名稱比沒有名稱更危險：信心只有 high / medium / low 三級；
  *    模型說 high 但線索全是位置、文字之類的弱線索時，程式會降為 medium。 */
@@ -128,10 +129,11 @@
     return row[0];
   }
 
-  /** 信心校正：模型自評 high，但線索只有位置／文字等弱線索（且無截圖） → 降為 medium */
+  /** 信心校正：互動元件的 other 一律降為 low（只作提示）；圖片的 other 保留信心；
+   *  模型自評 high 但線索只有弱線索且無截圖時 → 降為 medium */
   function calibrate(parsed, clues) {
-    if (parsed.function === "other") return "low";
-    if (parsed.confidence === "high" && !clues.strong && !clues.imageDataUrl) return "medium";
+    if (parsed.function === "other" && !clues?.isImage) return "low";
+    if (parsed.confidence === "high" && !clues?.strong && !clues?.imageDataUrl) return "medium";
     return parsed.confidence;
   }
 

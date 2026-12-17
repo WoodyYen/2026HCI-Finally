@@ -34,7 +34,7 @@
 
 | 區塊 | 功能 | 版本 | 主要檔案 |
 |---|---|---|---|
-| 一、視覺與操作輔助 | 文字放大、行距字距、流動排版、三種高對比主題、放大點擊範圍、連結底線、縮短行寬、停止動畫、焦點框 | v0.6 | `content.js` |
+| 一、視覺與操作輔助 | 文字放大、行距字距、流動排版、滑鼠閱讀導引、三種高對比主題、放大點擊範圍、連結底線、縮短行寬、停止動畫、焦點框 | v0.6／v0.10 | `content.js` |
 | 二、報讀修復與模擬器 | 規則修復、網站設定檔、本機 AI 命名、報讀模擬器、頁面檢查 | v0.6 | `content.js`、`namer.js`、`profiles.js`、`ai-*.js`、`reader.js` |
 | 三、還原網站 | 還原全部；或只撤除報讀修復 | v0.6 | `content.js` |
 | 四、語音操作與朗讀 | 語音指令、聽寫、高風險確認、朗讀選取文字、驗證紀錄 | v0.7 | `voice.js`、`pinyin-data.js` |
@@ -68,7 +68,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
   - 浮動的透明頁首整條套用實色底。
   - Banner 上的文字襯主題底色，透明遮罩保持透明。
   - 透明的單色 Logo 自動反轉顏色，彩色校徽和頭像則不會變成黑方塊。
-- **其他**：放大點擊範圍（44/48px）、連結一律加底線、縮短行寬、停止動畫與轉場、加強鍵盤焦點框。
+- **其他**：放大點擊範圍（44/48px）、連結一律加底線、縮短行寬、停止動畫與轉場、加強鍵盤焦點框、**滑鼠閱讀導引**（可在 Shadow DOM 內切換「單行文字螢光筆」或「整條閱讀尺」，不改動網頁 DOM 且隨色彩主題自動換色）。
 - **一鍵模式**：螢幕閱讀器修復、長者／低視力、閱讀友善、手部與鍵盤操作。每種模式都是一組預設設定（`PRESETS`）。
 
 ### 3.2 報讀修復
@@ -116,7 +116,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
   4. 只用按鈕截圖（對照實驗用）。
 - **截圖的取得方式**：背景頁呼叫 `chrome.tabs.captureVisibleTab` 擷取畫面（需要 activeTab 權限），再依元素位置裁切出按鈕的圖。
 - **不讓模型直接寫中文**：Prompt API 目前的輸入輸出語言不含中文，所以：
-  - 用 `responseConstraint`（JSON Schema）強制模型從固定的英文功能清單（search、menu、close…）挑一項，再由程式對應成中文。
+  - 用 `responseConstraint`（JSON Schema）強制模型從固定的英文功能清單（search、menu、close…）挑一項，再由程式對應成中文；互動元件若回傳 `other` 只保留英文提示而不寫入網頁，僅圖片（`<img>`）在模型自評 `high`／`medium` 時將 `label_en` 套用為 `alt`（`medium` 加「可能是：」）。
   - 模型自評 high、但線索都很弱時，程式會把信心降為 medium（`calibrate()`）。
 - **備援路徑**：內容腳本不能直接呼叫 Prompt API 時，訊息依序轉給背景 service worker 和離屏頁（`ai-offscreen.html`）。這是因為 Prompt API 需要視窗環境，service worker 本身不能用。
 - **快取**：推測結果依線索簽名快取在 `chrome.storage.local`，同一頁再次造訪就不必重算。
@@ -140,7 +140,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 ### 3.5 語音操作與朗讀（`voice.js`，v0.7）
 
 - **語音指令**：用 Web Speech API 的 `SpeechRecognition`，連續辨識並要求 3 個候選結果。
-  - 支援：點擊＋名稱、顯示編號後說編號、捲動、焦點移動、聽寫、視覺設定、一鍵模式、報讀對照。
+  - 支援：點擊＋名稱、顯示編號後說編號、捲動、焦點移動、聽寫、視覺設定（含滑鼠閱讀導引）、一鍵模式、報讀對照。
   - 可選「本機辨識」（`processLocally`），Chrome 不支援時自動改用預設的雲端辨識。
 - **高風險確認**：名稱含刪除、送出、付款、登出等字的動作，以及下載執行檔、還原全部、重新整理，都要先說「確定」才執行。
 - **誤聽修正**：
@@ -236,6 +236,8 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 
 四個介面（工具列、彈出視窗、語音面板、報讀對照）與報讀模擬器共用同一套規格：
 
+- 左下角完整工具列依「選擇輔助模式（含顯示調整摺疊區） → 螢幕閱讀器工具 → 檢查與報告 → 語音操作 → 還原」分段；「語音操作」按鈕與右上角語音面板即時雙向同步 `aria-pressed` 狀態。
+
 | 項目 | 規格 | 原因 |
 |---|---|---|
 | 字級 | 基本 16px、說明 13.5–14px、區塊標題 17px | 低視力者可讀；說明文字仍有層次 |
@@ -256,7 +258,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 | 技術 | 用途 |
 |---|---|
 | Chrome Extension Manifest V3 | content scripts、背景 service worker、彈出視窗、`commands`、`contextMenus`、`offscreen` |
-| Content Scripts（`document_idle`） | 11 個腳本依序注入每個網頁，共用同一個 isolated world |
+| Content Scripts（`document_idle`） | 10 個腳本依序注入每個網頁，共用同一個 isolated world |
 | Shadow DOM（open） | 工具列、模擬器、語音面板、對照對話框都放在 `#a11y-helper-host` 的 shadow root 內，網站的 CSS 影響不到；報讀器仍可讀取 |
 | WAI-ARIA | `role`、`aria-label`、`aria-expanded`、`aria-level`、`aria-roledescription`、`aria-live`、`aria-modal` 等，修復網頁也標示自己的介面 |
 | WCAG 2.1 | 設計依據，例如 1.4.10 流動排版、1.4.12 文字間距、2.4.1 跳過區塊、4.1.2 名稱、角色、值 |
@@ -281,19 +283,19 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 |---|---|---|
 | `manifest.json` | — | 權限（storage、activeTab、offscreen、contextMenus）、快捷鍵、content scripts 載入順序、擴充功能圖示、`web_accessible_resources`（開放 `icons/ui/*.png` 給網頁內的介面讀取） |
 | `icons/` | — | `icon.svg`（擴充功能圖示）與 `icon16/32/48/128.png`（Chrome 工具列用，Chrome 不接受 SVG）；`ui/*.png` 為 25 個介面圖示，由 `ui/_sprite.png` 切出 |
-| `background.js` | 70 | 轉發快捷鍵與右鍵選單到分頁、截圖、建立離屏頁轉發 AI 請求 |
-| `popup.html`／`popup.js` | 120 | 彈出視窗：一鍵模式、開啟各功能、AI 模型下載與診斷 |
+| `background.js` | 69 | 轉發快捷鍵與右鍵選單到分頁、截圖、建立離屏頁轉發 AI 請求 |
+| `popup.html`／`popup.js` | 212 | 彈出視窗：一鍵模式、開啟各功能、AI 模型下載與診斷 |
 | `profiles.js` | 46 | 各網站設定檔（網域比對、網站名稱、主要內容選擇器、補名稱規則） |
 | `namer.js` | 163 | 規則命名器：圖示按鈕和連結的名稱推測與信心分級 |
-| `ai-core.js` | 142 | Prompt API 封裝：可用性檢查、下載、建立 prompt、JSON Schema、信心校正、英文轉中文 |
-| `ai-pass.js` | 273 | AI 命名層：收集線索、截圖裁切、選擇呼叫路徑、快取、套用名稱 |
-| `reader.js` | 490 | 報讀模擬器與 `buildItems()`／`lineOf()`／`textOf()`／`roleOf()` |
-| `guide.js` | 290 | v0.9 引導層：位置、操作方式、按下並回報結果、明顯的框 |
-| `compare.js` | 400 | v0.8 報讀對照：即時切換、對照報告、對話框、播報 |
-| `content.js` | 1670 | 主引擎：狀態、變更日誌、視覺 CSS、報讀修復規則、頁面檢查、工具列、觀察動態內容、訊息處理 |
+| `ai-core.js` | 144 | Prompt API 封裝：可用性檢查、下載、建立 prompt、JSON Schema、信心校正、英文轉中文 |
+| `ai-pass.js` | 265 | AI 命名層：收集線索、截圖裁切、選擇呼叫路徑、快取、套用名稱 |
+| `reader.js` | 585 | 報讀模擬器與 `buildItems()`／`lineOf()`／`textOf()`／`roleOf()` |
+| `guide.js` | 298 | v0.9 引導層：位置、操作方式、按下並回報結果、明顯的框 |
+| `compare.js` | 398 | v0.8 報讀對照：即時切換、對照報告、對話框、播報 |
+| `content.js` | 1906 | 主引擎：狀態、變更日誌、視覺 CSS、滑鼠閱讀導引、報讀修復規則、頁面檢查、工具列、觀察動態內容、訊息處理 |
 | `pinyin-data.js` | 3 | 離線拼音表（語音誤聽修正用） |
-| `voice.js` | 1120 | v0.7 語音操作與朗讀（v0.9 接上引導層） |
-| `ai-offscreen.html`／`.js` | 20 | 離屏頁：在視窗環境下執行 Prompt API |
+| `voice.js` | 1152 | v0.7 語音操作與朗讀（v0.9 接上引導層） |
+| `ai-offscreen.html`／`.js` | 21 | 離屏頁：在視窗環境下執行 Prompt API |
 | `tests/` | — | Playwright 測試與離線模擬頁 |
 
 ### 5.2 載入順序與模組關係
@@ -304,7 +306,7 @@ Chrome 最多只能為一個擴充功能預設 4 組快捷鍵，所以 v0.8 的�
 profiles.js → namer.js → ai-core.js → ai-pass.js → reader.js → guide.js → compare.js → content.js → pinyin-data.js → voice.js
 ```
 
-前面的檔案只**定義工廠函式**，掛在 `window.__A11Y_*` 上，本身不做事。`content.js` 載入後建立共用工具物件 `H`，再把 `H` 傳給各工廠函式建立模組，建立順序是 reader → guide → compare。guide 建好後掛在 `H.guide`，reader 在執行時才透過 `H.guide` 使用它，因此兩者不會互相依賴建立順序。`voice.js` 最後載入，透過 `content.js` 公開的 `window.__A11Y_CORE`（含 `CORE.guide`）操作。
+前方的檔案只**定義工廠函式**，掛在 `window.__A11Y_*` 上，本身不做事。`content.js` 載入後建立共用工具物件 `H`，再把 `H` 傳給各工廠函式建立模組，建立順序是 reader → guide → compare。guide 建好後掛在 `H.guide`，reader 在執行時才透過 `H.guide` 使用它，因此兩者不會互相依賴建立順序。`voice.js` 最後載入，透過 `content.js` 公開的 `window.__A11Y_CORE`（含 `CORE.guide`）操作，並將 `toggleVoice`／`voiceActive` 註冊回 `CORE` 供工具列按鈕呼叫與同步狀態。
 
 ```mermaid
 flowchart TD
@@ -436,7 +438,7 @@ sequenceDiagram
 
 ## 6. 測試
 
-在 `tests/` 資料夾執行。若沒有 Playwright 內建的 Chromium，`voicetest.js`、`comparetest.js`、`guidetest.js` 可以加 `PW_CHANNEL=chrome` 改用系統的 Chrome。
+在 `tests/` 資料夾執行。若沒有 Playwright 內建的 Chromium，全部 7 支測試皆可加 `PW_CHANNEL=chrome` 改用系統的 Chrome。
 
 | 測試 | 內容 |
 |---|---|
@@ -444,13 +446,13 @@ sequenceDiagram
 | `kb.js` | 「跳至主要內容」、焦點框、320px 流動排版 |
 | `simtest.js` | 模擬器的快捷鍵、語速、語言發音、修復前後對照 |
 | `aitest.js` | AI 推測管線（模擬模型） |
-| `voicetest.js` | 語音指令、聽寫、高風險確認、朗讀控制、誤觸發與任務指令數（85 項） |
+| `voicetest.js` | 語音指令、聽寫、高風險確認、朗讀控制、誤觸發與任務指令數（91 項） |
 | `comparetest.js` | 報讀對照：切換與播報內容、焦點保留、DOM 完整還原、對話框語意與鍵盤操作、改設定即結束對照、內建語音 |
-| `guidetest.js` | 引導層（34 項）：位置、操作方式、按下後的各種結果、明顯的框，以及模擬器 W／Enter／Shift+Enter、語音「這是哪裡」「列出按鈕」、對照「前往」 |
+| `guidetest.js` | 引導層（49 項）：位置、操作方式、按下後的各種結果、明顯的框、模擬器 W／Enter／Shift+Enter、語音「這是哪裡」「列出按鈕」、對照「前往」，以及工具列語音鈕與滑鼠閱讀導引 |
 
 `cs.html`、`dhl.html`、`mis.html` 是依政大網站的問題模式建置的離線模擬頁，不是真實網站的 DOM。
 
-目前狀態：`kb.js`（主要內容地標檢查）和 `aitest.js`（情境 A 的 AI 命名檢查）會在斷言處中止，這在 v0.8 修改之前就已存在，尚待修正。
+目前狀態：以上 7 支自動化測試已於本機 Chrome 環境（`PW_CHANNEL=chrome`）全數通過。
 
 ---
 

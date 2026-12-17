@@ -38,7 +38,7 @@ window.__A11Y_COMPARE = (H, reader) => {
     if (cfg.tts && syn) {
       syn.cancel();
       (msg.match(/[^。！？；]{1,120}[。！？；]?/g) || [msg]).forEach((t) => {
-        const u = new SpeechSynthesisUtterance(t.trim()); u.lang = "zh-TW"; u.rate = cfg.rate; syn.speak(u);
+        const u = new SpeechSynthesisUtterance(t.trim()); u.lang = L("zh-TW", "en-US"); u.rate = cfg.rate; syn.speak(u);
       });
     }
   }
@@ -210,7 +210,10 @@ window.__A11Y_COMPARE = (H, reader) => {
 .cmp-badge[hidden],.cmp-dlg[hidden],.cmp-backdrop[hidden]{display:none}
 .cmp-backdrop{position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.55)}
 .cmp-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#111;border:2px solid #1c2430;border-radius:16px;padding:18px 22px;font:18px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 18px 60px rgba(0,0,0,.45)}
-.cmp-dlg h2{margin:0 0 6px;font-size:24px;font-weight:800}.cmp-dlg h3{margin:20px 0 6px;font-size:20px;font-weight:800;border-top:1px solid #d5dbe6;padding-top:12px;display:flex;align-items:center;gap:8px}.cmp-dlg h3::before{content:"";width:5px;height:20px;border-radius:3px;background:#003a8c}.cmp-dlg h4{margin:12px 0 4px;font-size:18px}
+.cmp-dlg h2{margin:0 0 6px;font-size:24px;font-weight:800}.cmp-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cmp-dlg button.cmp-x{flex:none;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;font-size:20px;line-height:1}
+.cmp-dlg .ico{display:block;flex:none;object-fit:contain}
+.cmp-dlg h3{margin:20px 0 6px;font-size:20px;font-weight:800;border-top:1px solid #d5dbe6;padding-top:12px;display:flex;align-items:center;gap:8px}.cmp-dlg h3::before{content:"";width:5px;height:20px;border-radius:3px;background:#003a8c}.cmp-dlg h4{margin:12px 0 4px;font-size:18px}
 .cmp-dlg ul{margin:4px 0;padding-left:1.4em}.cmp-dlg li{margin:4px 0}
 .cmp-dlg button,.cmp-dlg select{font:inherit;font-size:16px;min-height:44px;padding:6px 14px;border:2px solid #3a4250;border-radius:10px;background:#fff;color:#111;cursor:pointer}.cmp-dlg button:hover{background:#eef3ff}
 .cmp-dlg button.primary{background:#003a8c;color:#fff;border-color:#003a8c}
@@ -242,11 +245,14 @@ window.__A11Y_COMPARE = (H, reader) => {
     const again = mk("button", { type: "button", onclick: () => refreshReport(true) }, L("重新比較", "Compare again"));
     const copy = mk("button", { type: "button", onclick: copyText }, L("複製文字報告", "Copy text report"));
     const close = mk("button", { type: "button", onclick: closeDialog }, L("關閉（Esc）", "Close (Esc)"));
+    const closeX = mk("button", { type: "button", class: "cmp-x", "aria-label": L("關閉（Esc）", "Close (Esc)"), title: L("關閉（Esc）", "Close (Esc)"), onclick: closeDialog }, H.iconEl?.("close", 24) || "✕");
     const tts = mk("input", { type: "checkbox", onchange: (e) => { cfg.tts = e.target.checked; saveCfg(); announce(cfg.tts ? L("已開啟內建語音朗讀。", "Built-in speech on.") : L("已關閉內建語音，改由你的螢幕閱讀器播報。", "Built-in speech off.")); } });
     const rate = mk("select", { "aria-label": L("內建語音速度", "Built-in speech rate"), onchange: (e) => { cfg.rate = Number(e.target.value); saveCfg(); } },
       [0.75, 1, 1.5, 2, 2.5, 3].map((r) => mk("option", { value: String(r) }, `${r}×`)));
     dlg.append(
-      mk("h2", { id: "cmpTitle", tabindex: "-1" }, L("報讀對照：原生網頁與插件修復後", "Screen reader comparison")),
+      mk("div", { class: "cmp-hd" },
+        mk("h2", { id: "cmpTitle", tabindex: "-1" }, L("報讀對照：原生網頁與插件修復後", "Screen reader comparison")),
+        closeX),
       mk("p", { id: "cmpLead" }),
       mk("p", { class: "now", id: "cmpNow" }),
       mk("div", { class: "row", role: "group", "aria-label": L("對照操作", "Actions") }, swap, end, again, copy, close),

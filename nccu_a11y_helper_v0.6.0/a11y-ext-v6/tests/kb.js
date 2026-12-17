@@ -6,7 +6,7 @@ async function load(b,name,url,vp){const c=await b.newContext({viewport:vp||{wid
  await p.route(new URL(url).origin+'/**',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(__dirname,name+'.html'),'utf8')}));
  await p.goto(url);await p.evaluate(stub);for(const s of scripts)await p.addScriptTag({content:s});return p}
 const rotor=async(p,kind)=>{await sh(p,(r,k)=>{r.querySelector('#rotorKind').value=k;r.querySelector('[data-rotor]').click()},kind);return sh(p,(r)=>[...r.querySelectorAll('#rotorList button')].map(b=>b.innerText.replace(/\n/g,' | ')))};
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
  // ---- 鍵盤：dhl 下拉選單
  let p=await load(b,'dhl','https://dhl.lib.nccu.edu.tw/p/x.php');
  await sh(p,(r)=>r.querySelector('[data-preset=screenreader]').click());await p.waitForTimeout(500);

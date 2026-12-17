@@ -19,7 +19,7 @@ const shadow = (p,fn,arg)=>p.evaluate(([f,a])=>{const r=document.getElementById(
 const strip = h => h.replace(/<style id="a11y-helper-style">[\s\S]*?<\/style>/,'').replace(/<div id="a11y-helper-host"><\/div>/,'');
 
 (async()=>{
- const b = await chromium.launch();
+ const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
  const summaryAll = {};
  for (const [name,url] of SITES){
   const ctx = await b.newContext({viewport:{width:1100,height:760},locale:'zh-TW'});
@@ -65,7 +65,7 @@ const strip = h => h.replace(/<style id="a11y-helper-style">[\s\S]*?<\/style>/,'
   await p.waitForTimeout(200);
   const a11yClassesLeft = await p.evaluate(()=>[...document.documentElement.classList].filter(c=>c.startsWith('a11y-')));
   assert.strictEqual(a11yClassesLeft.length, 0, `${name}: reset did not clear a11y classes: ${a11yClassesLeft}`);
-  const realErrs = errs.filter(e=>!/Failed to load resource/.test(e));
+  const realErrs = errs.filter(e=>!/Failed to load resource|powerPreference option is currently ignored/.test(e));
   console.log('錯誤/警告：', realErrs);
   assert.strictEqual(realErrs.length, 0, `${name}: unexpected errors: ${realErrs}`);
   await ctx.close();

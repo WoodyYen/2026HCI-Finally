@@ -511,6 +511,9 @@
     { id: "bigOff", re: /^(取消|關閉)(放大按鈕|大按鈕|放大點擊範圍)$/, run: () => setOpt({ bigTargets: false }, "已取消放大按鈕") },
     { id: "bigOn", re: /^(放大按鈕|大按鈕|放大點擊範圍)$/, run: () => setOpt({ bigTargets: true }, "已放大按鈕與連結點擊範圍") },
     { id: "motionOff", re: /^(停止|關閉)(動畫|轉場|動態效果)$/, run: () => setOpt({ noMotion: true }, "已停止動畫") },
+    { id: "rgLine", re: /^(開啟|打開|切換(成|到)?)?(單行)?(文字)?螢光筆$/, run: () => setOpt({ readingGuide: "line" }, "已開啟單行文字螢光筆") },
+    { id: "rgRuler", re: /^(開啟|打開|切換(成|到)?)?(整條)?閱讀尺$/, run: () => setOpt({ readingGuide: "ruler" }, "已開啟整條閱讀尺") },
+    { id: "rgOff", re: /^(關閉|取消|停用)(單行)?(文字)?(螢光筆|閱讀尺|閱讀導引|滑鼠閱讀導引)$/, run: () => setOpt({ readingGuide: "none" }, "已關閉滑鼠閱讀導引") },
     // 一鍵模式
     { id: "presetElder", re: /^(長者|低視力|老人|大字高對比)(模式)?$/, run: () => preset("elder") },
     { id: "presetSR", re: /^(螢幕閱讀器|報讀)(修復|模式)$/, run: () => preset("screenreader") },
@@ -605,6 +608,7 @@
     "朗讀選取文字", "朗讀這頁", "暫停", "繼續", "停止朗讀", "停止", "放大文字", "縮小文字", "文字還原",
     "開啟高對比", "關閉高對比", "深色模式", "黑底黃字", "加寬行距", "還原行距", "連結底線", "放大按鈕", "停止動畫",
     "長者模式", "螢幕閱讀器模式", "閱讀模式", "大按鈕模式", "還原全部", "開啟工具列", "報讀模擬器", "報讀對照", "切換原生網頁", "切換插件版本",
+    "開啟螢光筆", "開啟閱讀尺", "關閉螢光筆", "關閉閱讀尺",
     "顯示編號", "隱藏編號", "向下捲動", "向上捲動", "往下一點", "往上一點", "捲到最上面", "捲到最下面", "開始往下捲", "開始往上捲",
     "回上一頁", "重新整理", "跳到主要內容", "下一個", "上一個", "按enter", "聽寫", "開始聽寫", "結束聽寫",
     "開啟語音回饋", "關閉語音回饋", "確定", "取消", "這是哪裡", "我在哪裡", "怎麼操作", "列出按鈕", "列出連結", "列出欄位", "繼續列出"];
@@ -753,7 +757,6 @@
       else if (/^(取消|不要|否|算了|不用|no|cancel)$/.test(n)) { record({ text: raw, conf, cmd: "cancel", ok: true }); return resolveConfirm(false); }   // 取消永遠接受
       else if (syn && syn.speaking && norm(tts.spoken).includes(n)) { record({ text: raw, conf, echo: true }); return status("請等提示唸完再說「確定」", "warn"); }   // 確認提示語音的回音，不能自己確認
       else if (/^(確定|確認|是|是的|好|好的|對|沒錯|執行|ok|okay|yes)$/.test(n)) { record({ text: raw, conf, cmd: "confirm", ok: true }); return resolveConfirm(true); }
-      else if (/^(取消|不要|否|算了|不用|no|cancel)$/.test(n)) { record({ text: raw, conf, cmd: "cancel", ok: true }); return resolveConfirm(false); }
       else { record({ text: raw, conf, cmd: null }); return status(`請說「確定」或「取消」（聽到：${raw}）`, "warn"); }
     }
 
@@ -868,6 +871,7 @@
     if (!ok) { cfg.on = false; saveCfg(); }
     if (ok) status(`語音操作已開啟（${cfg.local ? "本機辨識" : "Chrome 辨識"}，${cfg.lang}）。說「說明」查看指令`, "ok");
     renderMode();
+    CORE.onVoiceChange?.(!!cfg.on);
   }
   function stopVoice(keepBar) {
     cfg.on = false; saveCfg(); clearTimeout(restartTimer);
@@ -875,6 +879,7 @@
     listening = false; dictating = false; stopAuto(); renderMode();
     status("語音操作已關閉。按「開始聆聽」或 Alt+Shift+V 可重新開啟", "muted");   // 不留下「已開啟」的舊訊息
     if (!keepBar && tts.state === "idle") hideBar();
+    CORE.onVoiceChange?.(false);
   }
   const restartRec = () => { if (!cfg.on) return; try { rec && rec.abort(); } catch (e) {} listening = false; clearTimeout(restartTimer); restartTimer = setTimeout(startRec, 300); };
 
@@ -947,7 +952,7 @@ ul{margin:4px 0;padding-left:18px;font-size:14.5px}
     ["列出", "列出按鈕／列出連結／列出欄位 → 唸出編號與名稱，再說「點 3」；繼續（聽下一組）"],
     ["聽寫", "聽寫 → 直接說內容；逗號／句號／換行／刪除／結束聽寫；或「輸入 ＋文字」"],
     ["朗讀", "朗讀選取文字／朗讀這頁、暫停、繼續、停止朗讀"],
-    ["視覺", "放大文字、縮小文字、開啟／關閉高對比、深色模式、黑底黃字、加寬行距、連結底線、放大按鈕"],
+    ["視覺", "放大文字、縮小文字、開啟／關閉高對比、深色模式、黑底黃字、加寬行距、連結底線、放大按鈕、開啟螢光筆／閱讀尺／關閉螢光筆"],
     ["模式", "長者模式、螢幕閱讀器模式、閱讀模式、大按鈕模式、還原全部（需確認）"],
     ["對照", "報讀對照（開關對照視窗）、切換原生網頁、切換插件版本"],
     ["其他", "開啟工具列、報讀模擬器、回上一頁、重新整理（需確認）、開始任務／結束任務"]
@@ -1113,10 +1118,17 @@ ul{margin:4px 0;padding-left:18px;font-size:14.5px}
     root.querySelector("[data-v=task]").textContent = task ? "結束任務" : "開始任務";
   }
 
+  function toggleVoice() {
+    if (cfg.on) { stopVoice(true); return "已關閉語音操作"; }
+    startVoice(); return "已開啟語音操作（請允許麥克風）";
+  }
+  CORE.toggleVoice = toggleVoice;
+  CORE.voiceActive = () => !!cfg.on;
+
   /* ═════════════════════ 訊息、還原狀態 ═════════════════════ */
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
     if (msg?.type === "toggle-voice") {
-      if (cfg.on) { stopVoice(true); reply({ message: "已關閉語音操作" }); } else { startVoice(); reply({ message: "已開啟語音操作（請允許麥克風）" }); }
+      reply({ message: toggleVoice() });
     } else if (msg?.type === "voice-read-selection") {
       reply({ message: readSelection(msg.text) ? "開始朗讀選取文字" : "沒有選取文字：請先反白網頁上的文字" });
     } else if (msg?.type === "voice-tts") {
