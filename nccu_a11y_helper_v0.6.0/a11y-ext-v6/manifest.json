@@ -13,7 +13,9 @@
     "storage",
     "activeTab",
     "offscreen",
-    "contextMenus"
+    "contextMenus",
+    "tabs",
+    "contentSettings"
   ],
   "action": {
     "default_title": "NCCU Accessibility Helper",
