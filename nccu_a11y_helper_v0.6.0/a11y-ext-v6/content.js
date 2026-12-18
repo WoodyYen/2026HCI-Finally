@@ -288,30 +288,34 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after{
   function applyReadingLayout(spacing, narrow) {
     clearReadingLayout();
     if ((!spacing && !narrow) || !document.body) return;
-    const WIDGET_SKIP = "#a11y-helper-host,#a11y-skip-link,svg,nav,header,footer,[role=navigation],[role=banner],[role=tablist],[role=tab],[role=menu],.navbar,.nav,.menu,[class*=breadcrumb],[class*=carousel],[class*=slider],[class*=swiper],[class*=slick],[class*=owl],[class*=accordion]";
+    const WIDGET_SKIP = "#a11y-helper-host,#a11y-skip-link,svg,nav,header,footer,button,[role=button],.btn,[role=navigation],[role=banner],[role=tablist],[role=tab],[role=menu],.navbar,.nav,.menu,[class*=breadcrumb],[class*=carousel],[class*=slider],[class*=swiper],[class*=slick],[class*=owl],[class*=accordion]";
+    const BLOCK_TAGS = /^(P|DD|DT|BLOCKQUOTE|FIGCAPTION|TD|TH|LABEL|LEGEND|SUMMARY|LI)$/;
+    const NARROW_TAGS = /^(P|DD|BLOCKQUOTE|LI|DIV)$/;
     const updates = [];
-    for (const el of document.body.querySelectorAll("p,dd,dt,blockquote,figcaption,td,th,label,legend,summary,li")) {
+    for (const el of document.body.querySelectorAll("p,dd,dt,blockquote,figcaption,td,th,label,legend,summary,li,div,span,a,strong,em,b,i,small,h2,h3,h4,h5,h6")) {
       if (el.closest(WIDGET_SKIP)) continue;
+      const hasDirect = hasDirectText(el);
+      if (!BLOCK_TAGS.test(el.tagName) && !hasDirect) continue;
       const cs = getComputedStyle(el);
-      if (/^vertical/i.test(cs.writingMode || "") || /(flex|grid)/.test(cs.display)) continue;
+      if (/^vertical/i.test(cs.writingMode || "") || /(flex|grid)/.test(cs.display) || cs.whiteSpace === "nowrap") continue;
       const fontSize = parseFloat(cs.fontSize) || 16;
       if (fontSize >= 28) continue;
       const pcs = el.parentElement ? getComputedStyle(el.parentElement) : null;
-      if (pcs && ((/flex/.test(pcs.display) && !/^column/.test(pcs.flexDirection)) || /grid/.test(pcs.display))) continue;
+      if (pcs && ((/flex/.test(pcs.display) && !/^column/.test(pcs.flexDirection) && pcs.flexWrap === "nowrap") || (/grid/.test(pcs.display) && ownText(el).length < 20))) continue;
       if (isClippedWidget(el)) continue;
 
       const patch = {};
       if (spacing === 1) {
-        patch["line-height"] = "1.7";
-        patch["letter-spacing"] = ".02em";
-        patch["word-spacing"] = ".08em";
+        patch["line-height"] = "1.75";
+        patch["letter-spacing"] = ".06em";
+        patch["word-spacing"] = ".12em";
       } else if (spacing === 2) {
-        patch["line-height"] = "2";
-        patch["letter-spacing"] = ".05em";
-        patch["word-spacing"] = ".16em";
+        patch["line-height"] = "2.1";
+        patch["letter-spacing"] = ".12em";
+        patch["word-spacing"] = ".18em";
         if (/^(P|DD|BLOCKQUOTE|LI)$/.test(el.tagName)) patch["margin-bottom"] = "1.1em";
       }
-      if (narrow && /^(P|DD|BLOCKQUOTE|LI)$/.test(el.tagName)) {
+      if (narrow && NARROW_TAGS.test(el.tagName) && (el.tagName !== "DIV" || (hasDirect && !/^inline/.test(cs.display)))) {
         const txt = ownText(el);
         const w = el.getBoundingClientRect().width;
         if (txt.length >= 35 && w > Math.max(480, fontSize * 38)) {
